@@ -1,0 +1,23 @@
+name: iOS tests
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run XCTest on an available iPhone simulator
+        shell: bash
+        run: |
+          simulator="$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          print(next(device["udid"] for runtime in reversed(list(devices)) for device in devices[runtime] if device["name"].startswith("iPhone")))
+          ')"
+          xcodebuild test -project PackingFile.xcodeproj -scheme PackingFile \
+            -destination "platform=iOS Simulator,id=$simulator" CODE_SIGNING_ALLOWED=NO
