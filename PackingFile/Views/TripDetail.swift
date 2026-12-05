@@ -115,9 +115,11 @@ struct TripDetail: View {
                 Button { section = .timeline } label: { Label("Timeline", systemImage: "calendar") }
                 Button { section = .bags } label: { Label("Luggage", systemImage: "suitcase") }
             } label: {
-                Image(systemName: "square.grid.2x2")
+                Text("Tools")
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(isToolSelected ? PackingPalette.ink : Color.primary)
-                    .frame(width: 46, height: 44)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 44)
                     .background(isToolSelected ? PackingPalette.peach : Color.secondary.opacity(0.10), in: RoundedRectangle(cornerRadius: 11))
                     .accessibilityLabel(isToolSelected ? "Trip tools, \(section.rawValue) selected" : "Trip tools")
             }

@@ -31,7 +31,7 @@ struct RootView: View {
             NavigationStack { ProfileView() }.tabItem { Label("Profile", systemImage: "person.crop.circle") }.tag(2)
         }
         .sheet(isPresented: $creating) {
-            TripEditor(trip: Trip(), creating: true, templates: store.library.templates) { trip in
+            TripEditor(trip: Trip(transport: "Unspecified", accommodation: "Unspecified"), creating: true, templates: store.library.templates) { trip in
                 guard store.save(trip) else { return false }
                 tripsPath = [trip.id]
                 tab = 1
@@ -317,7 +317,7 @@ struct TripEditor: View {
         Group {
             Section("Transportation") {
                 Picker("Travel by", selection: $trip.transport) {
-                    ForEach(["Airplane", "Car", "Rental car", "Train", "Bus", "Cruise ship", "Motorcycle", "Other"], id: \.self) { Text($0) }
+                    ForEach(["Unspecified", "Airplane", "Car", "Rental car", "Train", "Bus", "Cruise ship", "Motorcycle", "Other"], id: \.self) { Text($0) }
                 }
                 if trip.transport == "Airplane" {
                     Toggle("Carry-on only", isOn: $trip.carryOnOnly)
@@ -335,7 +335,7 @@ struct TripEditor: View {
             }
             Section("Accommodation") {
                 Picker("Staying at", selection: $trip.accommodation) {
-                    ForEach(["Hotel", "Airbnb", "Vacation rental", "Hostel", "Camping", "Cruise cabin", "Friends or family", "Other"], id: \.self) { Text($0) }
+                    ForEach(["Unspecified", "Hotel", "Airbnb", "Vacation rental", "Hostel", "Camping", "Cruise cabin", "Friends or family", "Other"], id: \.self) { Text($0) }
                 }
                 Toggle("Towels provided", isOn: $trip.towels)
                 Toggle("Toiletries provided", isOn: $trip.toiletries)
@@ -380,7 +380,7 @@ struct TripEditor: View {
             let template = (TemplateIndex.builtIn + templates).first { $0.id == templateID }
             if let template = template { trip.types.formUnion(template.types) }
             trip.items = Recommendations.generate(for: trip, profile: store.library.profile, template: template)
-            if trip.carryOnOnly { trip.bags.append(Bag(name: "Carry-on")) }
+            if trip.transport == "Airplane" && trip.carryOnOnly { trip.bags.append(Bag(name: "Carry-on")) }
             if trip.transport == "Airplane" && !trip.carryOnOnly && trip.checkedBag { trip.bags.append(Bag(name: "Checked suitcase")) }
             if trip.transport == "Airplane" && trip.personalItem { trip.bags.append(Bag(name: "Personal item")) }
         }
