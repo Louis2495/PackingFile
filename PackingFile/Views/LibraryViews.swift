@@ -17,6 +17,7 @@ struct ProfileView: View {
                 NavigationLink("Travel insights") { InsightsView() }
             }
             Section("Local storage") {
+                NavigationLink("Privacy and data") { PrivacyView() }
                 Button("Export full backup") {
                     do { share = SharedFile(url: try Backup.export(store.library)) }
                     catch { store.error = error.localizedDescription }
@@ -35,6 +36,23 @@ struct ProfileView: View {
             do { try Backup.restore(result.get(), into: store) }
             catch { store.error = "Restore failed. \(error.localizedDescription)" }
         }
+    }
+}
+
+struct PrivacyView: View {
+    var body: some View {
+        List {
+            Section("Your information") {
+                Text("PackingFile stores trips, checklists, preferences and attachments on your device. The App Store build has no account, advertising, tracking or developer data collection.")
+                Text("Device backups are managed by your Apple settings. Files you export can be read by the people and apps you share them with.")
+            }
+            Section("Permissions") {
+                Text("Camera access is optional and used to photograph documents. Local notification permission is optional and used for reminders you schedule.")
+            }
+            Section("Remove or export data") {
+                Text("Delete trips from their trip menus. To remove all local app data, delete PackingFile from your device. Export a backup from Profile before deleting the app if you want to keep your records.")
+            }
+        }.navigationTitle("Privacy and data")
     }
 }
 

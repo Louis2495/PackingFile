@@ -63,7 +63,9 @@ struct HomeView: View {
                 } else { Text("In progress") }
                 ProgressView(value: next.progress).tint(.white)
                 Text("\(next.items.count - next.complete) items left to pack").font(.subheadline)
+                #if DEBUG
                 if let day = next.weather.first { Label("\(day.condition) · \(Int(day.high))°C", systemImage: "cloud.sun") }
+                #endif
                 NavigationLink(destination: TripDetail(id: next.id, initial: .packing)) {
                     Text("Open packing list").fontWeight(.semibold)
                 }.buttonStyle(.bordered).tint(.white)
@@ -270,7 +272,13 @@ struct TripEditor: View {
             Section("Packing") {
                 TextField("Special items, separated by commas", text: $trip.specialItems, axis: .vertical)
                 Picker("Weather override", selection: $trip.manualWeather) {
-                    ForEach(["Automatic", "Mild", "Rainy", "Cold or snow", "Hot and sunny"], id: \.self) { Text($0) }
+                    ForEach(["Automatic", "Mild", "Rainy", "Cold or snow", "Hot and sunny"], id: \.self) { choice in
+                        #if DEBUG
+                        Text(choice).tag(choice)
+                        #else
+                        Text(choice == "Automatic" ? "Unspecified" : choice).tag(choice)
+                        #endif
+                    }
                 }
                 if creating {
                     Picker("Template", selection: $templateID) {

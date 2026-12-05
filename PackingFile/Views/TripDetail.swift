@@ -1,7 +1,9 @@
 import SwiftUI
 import PhotosUI
-import CoreLocation
 import UIKit
+#if DEBUG
+import CoreLocation
+#endif
 
 struct TripDetail: View {
     @EnvironmentObject private var store: TripStore
@@ -137,15 +139,29 @@ struct TripDetail: View {
 
 struct ForecastSection: View {
     @EnvironmentObject private var store: TripStore
+    #if DEBUG
     @StateObject private var location = LocationService()
     @State private var loading = false
     @State private var consent: String?
     @State private var status: String?
+    #endif
     let trip: Trip
 
     var body: some View {
         Section("Weather") {
-            if trip.manualWeather != "Automatic" { LabeledContent("Manual override", value: trip.manualWeather) }
+            Picker("Expected conditions", selection: Binding(
+                get: { trip.manualWeather },
+                set: { choice in store.change(trip.id) { $0.manualWeather = choice } }
+            )) {
+                ForEach(["Automatic", "Mild", "Rainy", "Cold or snow", "Hot and sunny"], id: \.self) { choice in
+                    #if DEBUG
+                    Text(choice).tag(choice)
+                    #else
+                    Text(choice == "Automatic" ? "Unspecified" : choice).tag(choice)
+                    #endif
+                }
+            }
+            #if DEBUG
             if trip.weather.isEmpty { Text(status ?? "No forecast saved. Forecasts are available for up to 16 days.").font(.footnote).foregroundStyle(.secondary) }
             else {
                 Text("Open-Meteo forecast · \(trip.weatherPlace ?? trip.destination)").font(.footnote)
@@ -160,10 +176,14 @@ struct ForecastSection: View {
             if loading { ProgressView("Fetching weather…") }
             Button("Look up destination forecast") { consent = "Destination" }.disabled(loading)
             Button("Look up current location") { consent = "Current location" }.disabled(loading)
+            #else
+            Text("Choose the conditions you expect to add weather-specific items.").font(.footnote).foregroundStyle(.secondary)
+            #endif
             if !trip.weather.isEmpty || trip.manualWeather != "Automatic" {
                 Button("Add weather recommendations") { store.mergeRecommendations(trip.id) }
             }
         }
+        #if DEBUG
         .confirmationDialog("Send location to Open-Meteo?", isPresented: Binding(get: { consent != nil }, set: { if !$0 { consent = nil } }), titleVisibility: .visible) {
             Button("Look up \(consent ?? "forecast")") {
                 if consent == "Current location" {
@@ -176,8 +196,10 @@ struct ForecastSection: View {
                 consent = nil
             }
         } message: { Text("Only the city search or approximate coordinates are sent. Trips and documents stay on your device.") }
+        #endif
     }
 
+    #if DEBUG
     private func refresh(_ coordinate: CLLocationCoordinate2D?) {
         loading = true
         Task {
@@ -198,6 +220,7 @@ struct ForecastSection: View {
             } catch { store.error = error.localizedDescription }
         }
     }
+    #endif
 }
 
 struct SharedFile: Identifiable {

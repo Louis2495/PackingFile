@@ -1,7 +1,9 @@
 import Foundation
+import UserNotifications
+
+#if DEBUG
 import CoreLocation
 import Combine
-import UserNotifications
 
 enum ForecastService {
     private struct Places: Decodable {
@@ -103,6 +105,8 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
     }
 }
 
+#endif
+
 enum ReminderService {
     static func schedule(_ reminder: Reminder, trip: String) async throws {
         guard reminder.repeatDaily || reminder.date > Date() else { throw TravelError.expiredReminder }
@@ -121,6 +125,7 @@ enum ReminderService {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids.map(\.uuidString))
     }
 
+    #if DEBUG
     static func weatherChanged(trip: String) async {
         let center = UNUserNotificationCenter.current()
         guard await center.notificationSettings().authorizationStatus == .authorized else { return }
@@ -129,4 +134,5 @@ enum ReminderService {
         content.body = "The forecast for \(trip) changed."
         try? await center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
     }
+    #endif
 }

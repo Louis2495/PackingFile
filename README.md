@@ -14,8 +14,7 @@ Use **Home → Create a trip** to generate your first list. Try beach and ski tr
 
 ## Permissions and weather
 
-- Optional forecasts use Open-Meteo geocoding and forecast endpoints. No API key is needed for eligible use of the public service. Review [Open-Meteo’s terms](https://open-meteo.com/en/terms) before a commercial release.
-- A forecast lookup asks before sending a destination query or approximate coordinates. Only the current-location lookup needs iOS location permission. Saved data and a manual weather override are available offline.
+- The App Store Release configuration uses manual weather conditions and leaves location access out of the app. Debug builds retain optional Open-Meteo forecasts for eligible development use. A Debug lookup asks before sending a city search or approximate coordinates. Review [Open-Meteo’s terms](https://open-meteo.com/en/terms) before distributing any build with network forecasts.
 - Document photography asks for camera permission on an available device. Files and photo imports use the system pickers. Reminders request permission when scheduled and remain visible in the timeline if alerts are denied.
 
 ## Backups and exports
@@ -26,7 +25,7 @@ The trip menu exports trip metadata as JSON and the packing list as PDF or CSV. 
 
 ## Current scope
 
-- Forecasts only cover dates available from Open-Meteo. Automatic seasonal climate estimates, humidity-based recommendations, multi-stop forecasts, WeatherKit, and background refresh are future work. Significant changes are detected when you explicitly refresh the same forecast.
+- Debug forecasts cover dates available from Open-Meteo and check for significant changes on explicit refresh. Seasonal estimates, humidity-based recommendations, multi-stop forecasts, WeatherKit, and background refresh are future work.
 - Personalization uses editable saved preferences and explicit suggestions based on packing history. Automatic learning for removals and quantity changes, template usage analytics, and a global date-range filter are future work.
 - Reminders support one-time and daily schedules. Luggage is configured per trip. Reusable bag profiles and richer recurrence are future work.
 - Document photography preserves an image. Multi-page scanning and OCR are future work. iCloud sync is outside this release.
@@ -34,3 +33,7 @@ The trip menu exports trip metadata as JSON and the packing list as PDF or CSV. 
 ## Validation
 
 The XCTest target covers the Swift recommendation engine, trip dates, list deduplication, packing progress, ZIP integrity, Core Data reopen, and attachment backup/restore. The macOS workflow uses the shared scheme to build and test on an available iPhone simulator. See [Architecture](ARCHITECTURE.md) for the storage design and a device smoke-test checklist.
+
+## App Store submission
+
+Follow the [release and App Store Connect walkthrough](APP_STORE_SUBMISSION.md). Public support and privacy pages are prepared in [docs](docs/).
