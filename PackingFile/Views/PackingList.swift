@@ -4,7 +4,7 @@ struct PackingList: View {
     @EnvironmentObject private var store: TripStore
     @State private var search = ""
     @State private var filter = "All"
-    @State private var category = "All"
+    @State private var category: String?
     @State private var editing: PackingItem?
     @State private var editMode: EditMode = .inactive
     let trip: Trip
@@ -12,36 +12,42 @@ struct PackingList: View {
     private var visible: [PackingItem] {
         trip.items.filter { item in
             (search.trimmed.isEmpty || (item.name + " " + item.notes).localizedCaseInsensitiveContains(search))
-            && (category == "All" || item.category == category)
+            && (category == nil || item.category == category)
             && (filter == "All" || (filter == "Packed" ? item.complete : !item.complete))
         }
     }
 
     var body: some View {
         List {
+            progress
             Section {
-                ProgressView(value: trip.progress) {
-                    Text("\(trip.complete) of \(trip.items.count) items packed · \(trip.progress.formatted(.percent.precision(.fractionLength(0))))").font(.headline)
-                }
-                TextField("Search packing items", text: $search)
-                Picker("Status", selection: $filter) { ForEach(["All", "Packed", "Unpacked"], id: \.self) { Text($0) } }
-                    .pickerStyle(.segmented)
-                Picker("Category", selection: $category) {
+                Picker("Packing status", selection: $filter) {
                     Text("All").tag("All")
-                    ForEach(categories, id: \.self) { Text($0) }
+                    Text("To pack").tag("Unpacked")
+                    Text("Packed").tag("Packed")
                 }
-                Button { editing = PackingItem(name: "") } label: { Label("Add item", systemImage: "plus") }
-                Menu("List actions") {
-                    Button("Add missing recommendations") { store.mergeRecommendations(trip.id) }
-                    Button(editMode == .active ? "Finish reordering" : "Reorder items") {
-                        filter = "All"; category = "All"; search = ""
-                        editMode = editMode == .active ? .inactive : .active
+                .pickerStyle(.segmented)
+                .disabled(editMode == .active)
+                HStack {
+                    Button { editing = PackingItem(name: "") } label: {
+                        Label("Add item", systemImage: "plus")
                     }
-                    Button("Mark visible items packed") { bulk(true) }.disabled(visible.isEmpty)
-                    Button("Mark visible items unpacked") { bulk(false) }.disabled(visible.isEmpty)
+                    .buttonStyle(.borderless)
+                    Spacer()
+                    listOptions
+                }
+                TextField("Find an item", text: $search)
+                    .accessibilityLabel("Search packing items")
+                    .disabled(editMode == .active)
+            }
+            if visible.isEmpty {
+                Section {
+                    Text(emptyMessage).foregroundStyle(.secondary)
+                    if !trip.items.isEmpty && (filter != "All" || category != nil || !search.isEmpty) {
+                        Button("Show all items") { clearFilters() }
+                    }
                 }
             }
-            suggestions
             ForEach(categories, id: \.self) { label in
                 let items = visible.filter { $0.category == label }
                 let all = trip.items.filter { $0.category == label }
@@ -53,19 +59,25 @@ struct PackingList: View {
                     } header: { Text("\(label) · \(all.filter(\.complete).count)/\(all.count)") }
                 }
             }
+            suggestions
             if !trip.removed.isEmpty {
-                Section("Recently removed") {
-                    ForEach(trip.removed) { item in
-                        Button("Restore \(item.name)") {
-                            store.change(trip.id) { current in
-                                if !current.items.contains(where: { $0.key == item.key }) { current.items.append(item) }
-                                current.removed.removeAll { $0.id == item.id }
+                Section {
+                    DisclosureGroup("Recently removed") {
+                        ForEach(trip.removed) { item in
+                            Button("Restore \(item.name)") {
+                                store.change(trip.id) { current in
+                                    if !current.items.contains(where: { $0.key == item.key }) { current.items.append(item) }
+                                    current.removed.removeAll { $0.id == item.id }
+                                }
                             }
                         }
                     }
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(PackingPalette.paper)
+        .onChange(of: categories) { if let selected = category, !$0.contains(selected) { category = nil } }
         .environment(\.editMode, $editMode)
         .sheet(item: $editing) { item in
             ItemEditor(item: item, bags: trip.bags, categories: categories) { updated in
@@ -81,18 +93,78 @@ struct PackingList: View {
         }
     }
 
+    private var progress: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Packing progress").font(.subheadline.weight(.semibold))
+                Text(trip.items.isEmpty ? "Start your list" : "\(trip.complete) of \(trip.items.count) packed")
+                    .font(.title2.bold())
+                if !trip.items.isEmpty {
+                    ProgressView(value: trip.progress).tint(PackingPalette.lime)
+                        .accessibilityLabel("Packing progress")
+                    Text(trip.complete == trip.items.count ? "All packed" : "\(trip.items.count - trip.complete) left to pack")
+                        .font(.subheadline).foregroundStyle(PackingPalette.lime)
+                }
+            }
+            .foregroundStyle(.white)
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                RoundedRectangle(cornerRadius: 18)
+                    .fill(LinearGradient(colors: [PackingPalette.ink, PackingPalette.leaf], startPoint: .leading, endPoint: .trailing))
+            }
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+        }
+    }
+
+    private var listOptions: some View {
+        Menu {
+            Picker("Category", selection: $category) {
+                Text("All categories").tag(nil as String?)
+                ForEach(categories, id: \.self) { Text($0).tag(Optional($0)) }
+            }.disabled(editMode == .active)
+            Button("Add missing recommendations") { store.mergeRecommendations(trip.id) }
+            Button(editMode == .active ? "Finish reordering" : "Reorder items") {
+                clearFilters()
+                editMode = editMode == .active ? .inactive : .active
+            }
+            Button("Mark visible items packed") { bulk(true) }.disabled(visible.isEmpty)
+            Button("Mark visible items unpacked") { bulk(false) }.disabled(visible.isEmpty)
+        } label: {
+            Label(category ?? "List options", systemImage: "line.3.horizontal.decrease.circle")
+                .font(.subheadline.weight(.medium))
+                .labelStyle(.titleAndIcon)
+                .lineLimit(1)
+        }
+    }
+
+    private var emptyMessage: String {
+        if trip.items.isEmpty { return "Add an item or generate recommendations to start packing." }
+        if filter == "Unpacked" && search.trimmed.isEmpty && category == nil { return "Everything is packed." }
+        return "No items match these filters."
+    }
+
+    private func clearFilters() {
+        filter = "All"
+        category = nil
+        search = ""
+    }
+
     @ViewBuilder private var suggestions: some View {
         let values = Recommendations.suggestions(for: trip, profile: store.library.profile)
         if !values.isEmpty {
-            Section("Suggestions") {
-                ForEach(values) { value in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(value.message)
-                        HStack {
-                            if let item = value.item {
-                                Button("Add item") { store.change(trip.id) { $0.items.append(item) } }.buttonStyle(.borderless)
+            Section {
+                DisclosureGroup("Suggestions (\(values.count))") {
+                    ForEach(values) { value in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(value.message)
+                            HStack {
+                                if let item = value.item {
+                                    Button("Add item") { store.change(trip.id) { $0.items.append(item) } }.buttonStyle(.borderless)
+                                }
+                                Button("Dismiss") { store.change(trip.id) { $0.dismissed.insert(value.id) } }.buttonStyle(.borderless)
                             }
-                            Button("Dismiss") { store.change(trip.id) { $0.dismissed.insert(value.id) } }.buttonStyle(.borderless)
                         }
                     }
                 }
@@ -111,6 +183,8 @@ struct PackingList: View {
             } label: {
                 Image(systemName: item.complete ? "checkmark.circle.fill" : "circle").font(.title2)
                     .foregroundColor(item.complete ? .accentColor : .secondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }.buttonStyle(.borderless).accessibilityLabel(item.complete ? "Unpack \(item.name)" : "Pack \(item.name)")
             Button { editing = item } label: {
                 HStack {
@@ -119,8 +193,14 @@ struct PackingList: View {
                         if !item.notes.isEmpty { Text(item.notes).font(.caption).foregroundStyle(.secondary) }
                     }
                     Spacer()
-                    if item.essential { Image(systemName: "star.fill").foregroundColor(.orange).accessibilityLabel("Essential") }
-                    Text("\(item.packed)/\(item.quantity)").monospacedDigit().foregroundStyle(.secondary)
+                    if item.essential { Image(systemName: "star.fill").font(.caption).foregroundColor(.orange).accessibilityLabel("Essential") }
+                    if item.quantity > 1 {
+                        Text("\(item.packed)/\(item.quantity)").font(.caption.weight(.medium)).monospacedDigit()
+                            .padding(.horizontal, 7).padding(.vertical, 4)
+                            .foregroundStyle(.secondary)
+                            .background(Color.secondary.opacity(0.10), in: Capsule())
+                            .accessibilityLabel("\(item.packed) of \(item.quantity) packed")
+                    }
                 }
             }.buttonStyle(.borderless)
         }

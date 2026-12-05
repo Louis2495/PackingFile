@@ -1,21 +1,39 @@
 import SwiftUI
+import UIKit
+
+enum PackingPalette {
+    static let ink = Color(red: 0.06, green: 0.27, blue: 0.25)
+    static let leaf = Color(red: 0.08, green: 0.39, blue: 0.32)
+    static let lime = Color(red: 0.84, green: 0.93, blue: 0.64)
+    static let peach = Color(red: 0.99, green: 0.84, blue: 0.67)
+    static let paper = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.07, green: 0.10, blue: 0.09, alpha: 1)
+            : UIColor(red: 0.97, green: 0.96, blue: 0.92, alpha: 1)
+    })
+}
 
 struct RootView: View {
     @EnvironmentObject private var store: TripStore
     @State private var tab = 0
+    @State private var tripsPath: [UUID] = []
     @State private var creating = false
 
     var body: some View {
         TabView(selection: $tab) {
-            NavigationStack { HomeView { creating = true } }.tabItem { Label("Home", systemImage: "house") }.tag(0)
-            NavigationStack { TripIndex(mode: .overview, create: { creating = true }) }.tabItem { Label("Trips", systemImage: "airplane") }.tag(1)
-            NavigationStack { TripIndex(mode: .packing, create: { creating = true }) }.tabItem { Label("Packing", systemImage: "checklist") }.tag(2)
-            NavigationStack { TripIndex(mode: .documents, create: { creating = true }) }.tabItem { Label("Documents", systemImage: "folder") }.tag(3)
-            NavigationStack { ProfileView() }.tabItem { Label("Profile", systemImage: "person.crop.circle") }.tag(4)
+            NavigationStack {
+                HomeView(create: { creating = true }, showTrips: { tripsPath = []; tab = 1 })
+            }.tabItem { Label("Home", systemImage: "house") }.tag(0)
+            NavigationStack(path: $tripsPath) {
+                TripIndex(create: { creating = true })
+                    .navigationDestination(for: UUID.self) { TripDetail(id: $0, initial: .packing) }
+            }.tabItem { Label("Trips", systemImage: "suitcase.rolling") }.tag(1)
+            NavigationStack { ProfileView() }.tabItem { Label("Profile", systemImage: "person.crop.circle") }.tag(2)
         }
         .sheet(isPresented: $creating) {
             TripEditor(trip: Trip(), creating: true, templates: store.library.templates) { trip in
                 guard store.save(trip) else { return false }
+                tripsPath = [trip.id]
                 tab = 1
                 return true
             }
@@ -26,82 +44,121 @@ struct RootView: View {
 struct HomeView: View {
     @EnvironmentObject private var store: TripStore
     var create: () -> Void
+    var showTrips: () -> Void
     private var today: Date { Calendar.current.startOfDay(for: Date()) }
-    private var active: [Trip] { store.library.trips.filter { $0.departure <= today && $0.returning >= today } }
-    private var upcoming: [Trip] { store.library.trips.filter { $0.departure > today }.sorted { $0.departure < $1.departure } }
-    private var recent: [Trip] { store.library.trips.filter { $0.returning < today }.sorted { $0.returning > $1.returning } }
+    private var planned: [Trip] {
+        store.library.trips.filter { $0.returning >= today }.sorted { $0.departure < $1.departure }
+    }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                hero
-                if !active.isEmpty { trips("Traveling now", active) }
-                if !upcoming.isEmpty { trips("Upcoming trips", Array(upcoming.prefix(4))) }
-                if !recent.isEmpty { trips("Recent trips", Array(recent.prefix(3))) }
-                NavigationLink(destination: ReminderIndex()) { shortcut("Timeline", "calendar.badge.clock") }
-                NavigationLink(destination: TemplateIndex()) { shortcut("Packing templates", "square.on.square") }
-                NavigationLink(destination: GlobalSearch()) { shortcut("Search all trips", "magnifyingglass") }
+            VStack(alignment: .leading, spacing: 24) {
+                hero(planned.first)
+                if planned.count > 1 {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Text("Other trips").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                            Spacer()
+                            Button("See all", action: showTrips)
+                        }
+                        ForEach(Array(planned.dropFirst().prefix(3))) { trip in
+                            NavigationLink(destination: TripDetail(id: trip.id, initial: .packing)) {
+                                TripRow(trip: trip)
+                                    .padding(14)
+                                    .background(.background, in: RoundedRectangle(cornerRadius: 18))
+                            }.buttonStyle(.plain)
+                        }
+                    }
+                }
+                NavigationLink(destination: ReminderIndex()) {
+                    HStack {
+                        Image(systemName: "bell").foregroundStyle(PackingPalette.ink)
+                            .frame(width: 40, height: 40)
+                            .background(PackingPalette.peach, in: RoundedRectangle(cornerRadius: 12))
+                        Text("Upcoming reminders").font(.headline)
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    }
+                    .padding(14)
+                    .background(.background, in: RoundedRectangle(cornerRadius: 18))
+                }.buttonStyle(.plain)
             }
             .padding(20)
-            .frame(maxWidth: 720)
+            .frame(maxWidth: 640)
             .frame(maxWidth: .infinity)
         }
-        .background(Color(uiColor: .systemGroupedBackground))
+        .background(PackingPalette.paper)
         .navigationTitle("PackingFile")
-        .toolbar { ToolbarItem(placement: .navigationBarTrailing) { Button(action: create) { Image(systemName: "plus") }.accessibilityLabel("Create trip") } }
+        .toolbar {
+            ToolbarItemGroup(placement: .navigationBarTrailing) {
+                NavigationLink(destination: GlobalSearch()) { Image(systemName: "magnifyingglass").accessibilityLabel("Search PackingFile") }
+                if !planned.isEmpty {
+                    Button(action: create) { Image(systemName: "plus").accessibilityLabel("New trip") }
+                }
+            }
+        }
     }
 
-    private var hero: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Image(systemName: "suitcase.rolling.fill").font(.system(size: 31, weight: .medium)).accessibilityHidden(true)
-            if let next = active.first ?? upcoming.first {
-                Text(next.name).font(.largeTitle.bold())
-                Text(next.destination).font(.headline)
-                if next.departure > today {
-                    let count = Calendar.current.dateComponents([.day], from: today, to: next.departure).day ?? 0
-                    Text("\(count) days to departure")
-                } else { Text("In progress") }
-                ProgressView(value: next.progress).tint(.white)
-                Text("\(next.items.count - next.complete) items left to pack").font(.subheadline)
-                #if DEBUG
-                if let day = next.weather.first { Label("\(day.condition) · \(Int(day.high))°C", systemImage: "cloud.sun") }
-                #endif
-                NavigationLink(destination: TripDetail(id: next.id, initial: .packing)) {
-                    Text("Open packing list").fontWeight(.semibold)
-                }.buttonStyle(.bordered).tint(.white)
+    private func hero(_ trip: Trip?) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Image(systemName: trip == nil ? "suitcase.rolling" : "airplane")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(PackingPalette.ink)
+                    .frame(width: 44, height: 44)
+                    .background(PackingPalette.lime, in: RoundedRectangle(cornerRadius: 14))
+                    .accessibilityHidden(true)
+                if let trip = trip {
+                    Text(departureText(trip)).font(.subheadline.weight(.semibold)).foregroundStyle(PackingPalette.lime)
+                }
+            }
+            if let trip = trip {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(trip.name).font(.largeTitle.weight(.bold))
+                    if !trip.destination.isEmpty { Text(trip.destination).font(.headline) }
+                }
+                ProgressView(value: trip.progress).tint(PackingPalette.lime)
+                    .accessibilityLabel("Packing progress")
+                Text(trip.items.isEmpty ? "No items yet" : "\(trip.complete) of \(trip.items.count) packed")
+                    .font(.subheadline)
+                NavigationLink(destination: TripDetail(id: trip.id, initial: .packing)) {
+                    heroAction("Open packing list", icon: "arrow.right")
+                }.buttonStyle(.plain)
             } else {
-                Text("Ready for takeoff?").font(.largeTitle.bold())
-                Text("Create a trip to get a packing list tailored to your plans.").font(.body)
-                Button("Create a trip", action: create).buttonStyle(.borderedProminent).tint(.white).foregroundColor(Color(red: 0.04, green: 0.28, blue: 0.29))
+                Text("Ready to go?").font(.largeTitle.weight(.bold))
+                Text("Add your trip to get a packing list based on your plans.")
+                    .foregroundStyle(.white.opacity(0.92))
+                Button(action: create) { heroAction("Plan a trip", icon: "plus") }.buttonStyle(.plain)
             }
         }
         .foregroundStyle(.white)
-        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(24)
-        .background(LinearGradient(colors: [Color(red: 0.04, green: 0.32, blue: 0.33), Color(red: 0.08, green: 0.40, blue: 0.35)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 25))
-    }
-
-    private func trips(_ title: String, _ values: [Trip]) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Text(title).font(.title3.bold())
-            ForEach(values) { trip in
-                NavigationLink(destination: TripDetail(id: trip.id)) {
-                    HStack {
-                        TripRow(trip: trip)
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
-                    }.padding(14).background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 17))
-                }.buttonStyle(.plain)
-            }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: 26)
+                .fill(LinearGradient(colors: [PackingPalette.ink, PackingPalette.leaf], startPoint: .topLeading, endPoint: .bottomTrailing))
         }
     }
 
-    private func shortcut(_ name: String, _ icon: String) -> some View {
+    private func heroAction(_ title: String, icon: String) -> some View {
         HStack {
-            Label(name, systemImage: icon).font(.headline)
+            Text(title).fontWeight(.semibold)
             Spacer()
-            Image(systemName: "chevron.right").font(.caption)
-        }.padding(14).background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 17))
+            Image(systemName: icon).accessibilityHidden(true)
+        }
+        .foregroundStyle(PackingPalette.ink)
+        .padding(.horizontal, 15)
+        .padding(.vertical, 13)
+        .frame(minHeight: 44)
+        .background(PackingPalette.lime, in: RoundedRectangle(cornerRadius: 13))
+    }
+
+    private func departureText(_ trip: Trip) -> String {
+        let days = Calendar.current.dateComponents([.day], from: today, to: trip.departure).day ?? 0
+        if days < 0 { return "Traveling now" }
+        if days == 0 { return "Leaves today" }
+        if days == 1 { return "Leaves tomorrow" }
+        return "Leaves in \(days) days"
     }
 }
 
@@ -113,11 +170,20 @@ enum TripSection: String, CaseIterable, Identifiable {
 struct TripRow: View {
     var trip: Trip
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(trip.name).font(.headline)
-            Text(trip.destination).font(.subheadline).foregroundStyle(.secondary)
-            Text(trip.departure, format: .dateTime.month(.abbreviated).day().year()).font(.caption).foregroundStyle(.secondary)
-        }
+        HStack(spacing: 12) {
+            Image(systemName: "mappin")
+                .foregroundStyle(PackingPalette.ink)
+                .frame(width: 38, height: 38)
+                .background(PackingPalette.peach, in: RoundedRectangle(cornerRadius: 11))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(trip.name).font(.headline)
+                Text(trip.destination).font(.subheadline)
+                Text(trip.departure, format: .dateTime.month(.abbreviated).day().year()).font(.caption)
+            }
+            .foregroundStyle(.primary)
+            Spacer(minLength: 0)
+        }.accessibilityElement(children: .combine)
     }
 }
 
@@ -126,7 +192,6 @@ struct TripIndex: View {
     @State private var term = ""
     @State private var history = false
     @State private var type: TripType?
-    var mode: TripSection
     var create: () -> Void
 
     var body: some View {
@@ -142,12 +207,12 @@ struct TripIndex: View {
                 .listRowBackground(Color.clear)
             if shown.isEmpty { Text(history ? "No matching past trips." : "No matching current trips.").foregroundStyle(.secondary) }
             ForEach(shown) { trip in
-                NavigationLink(destination: TripDetail(id: trip.id, initial: mode)) {
+                NavigationLink(destination: TripDetail(id: trip.id, initial: .packing)) {
                     TripRow(trip: trip)
                 }
             }
         }
-        .navigationTitle(mode == .overview ? "Trips" : mode.rawValue)
+        .navigationTitle("Trips")
         .searchable(text: $term, prompt: "Trip or destination")
         .toolbar {
             ToolbarItemGroup(placement: .navigationBarTrailing) {
@@ -177,19 +242,25 @@ struct TripEditor: View {
         NavigationStack {
             Form {
                 if page == 0 { basics }
-                if page == 1 { activities }
-                if page == 2 { travel }
-                if page == 3 { review }
+                if page == 1 {
+                    activities
+                    review
+                    Section {
+                        NavigationLink("Transportation and stay") {
+                            Form { travel }.navigationTitle("Travel and stay")
+                        }
+                    }
+                }
             }
-            .navigationTitle(["Trip details", "Plans", "Travel and stay", "Packing preferences"][page])
+            .navigationTitle(page == 0 ? "Trip details" : "Packing plan")
             .safeAreaInset(edge: .bottom) {
                 HStack {
                     if page > 0 { Button("Back") { page -= 1 }.buttonStyle(.bordered) }
                     Spacer()
-                    if page < 3 {
+                    if page == 0 {
                         Button("Continue") { page += 1 }.buttonStyle(.borderedProminent).disabled(page == 0 && !valid)
                     } else {
-                        Button(creating ? "Create trip" : "Save changes") { submit() }.buttonStyle(.borderedProminent).disabled(!valid)
+                        Button(creating ? "Build packing list" : "Save changes") { submit() }.buttonStyle(.borderedProminent).disabled(!valid)
                     }
                 }.padding().background(.regularMaterial)
             }
@@ -205,28 +276,37 @@ struct TripEditor: View {
                 TextField("Trip name", text: $trip.name)
                 TextField("Destination city", text: $trip.city)
                 TextField("Destination country", text: $trip.country)
-                TextField("Departing from", text: $trip.origin)
-                TextField("Other destinations", text: $trip.stops, axis: .vertical)
+
             }
             Section("Dates and travelers") {
                 DatePicker("Departure", selection: $trip.departure, displayedComponents: .date)
                 DatePicker("Return", selection: $trip.returning, in: trip.departure..., displayedComponents: .date)
                 Text("\(trip.days) days · \(trip.nights) nights").foregroundStyle(.secondary)
                 Stepper("\(trip.party) travelers", value: $trip.party, in: 1...100)
-                TextField("Traveler names", text: $trip.names)
-                TextField("Trip notes", text: $trip.notes, axis: .vertical)
+            }
+            Section {
+                DisclosureGroup("More trip details") {
+                    TextField("Departing from", text: $trip.origin)
+                    TextField("Other destinations", text: $trip.stops, axis: .vertical)
+                    TextField("Traveler names", text: $trip.names)
+                    TextField("Trip notes", text: $trip.notes, axis: .vertical)
+                }
             }
         }
     }
 
     private var activities: some View {
         Group {
-            Section("Trip types") {
-                NavigationLink("Select trip types (\(trip.types.count))") { TagPicker(values: $trip.types, all: TripType.allCases) }
-            }
-            Section("Activities") {
-                NavigationLink("Select activities (\(trip.activities.count))") {
-                    TagPicker(values: $trip.activities, all: [.beach, .camping, .hiking, .backpacking, .skiing, .snowboarding, .formal, .fitness, .sports, .themePark, .festival, .outdoor, .other])
+            Section("What are you planning?") {
+                NavigationLink {
+                    TagPicker(values: $trip.types, all: TripType.allCases, title: "Trip types")
+                } label: {
+                    LabeledContent("Trip types", value: trip.types.isEmpty ? "Optional" : String(trip.types.count))
+                }
+                NavigationLink {
+                    TagPicker(values: $trip.activities, all: [.beach, .camping, .hiking, .backpacking, .skiing, .snowboarding, .formal, .fitness, .sports, .themePark, .festival, .outdoor, .other], title: "Activities")
+                } label: {
+                    LabeledContent("Activities", value: trip.activities.isEmpty ? "Optional" : String(trip.activities.count))
                 }
                 if !trip.tags.isDisjoint(with: [.skiing, .snowboarding]) { Toggle("Rent snow equipment", isOn: $trip.rentSnowGear) }
             }
@@ -257,7 +337,6 @@ struct TripEditor: View {
                 Picker("Staying at", selection: $trip.accommodation) {
                     ForEach(["Hotel", "Airbnb", "Vacation rental", "Hostel", "Camping", "Cruise cabin", "Friends or family", "Other"], id: \.self) { Text($0) }
                 }
-                Toggle("Laundry", isOn: $trip.laundry)
                 Toggle("Towels provided", isOn: $trip.towels)
                 Toggle("Toiletries provided", isOn: $trip.toiletries)
                 Toggle("Kitchen available", isOn: $trip.kitchen)
@@ -270,8 +349,8 @@ struct TripEditor: View {
     private var review: some View {
         Group {
             Section("Packing") {
-                TextField("Special items, separated by commas", text: $trip.specialItems, axis: .vertical)
-                Picker("Weather override", selection: $trip.manualWeather) {
+                Toggle("Laundry available", isOn: $trip.laundry)
+                Picker("Expected weather", selection: $trip.manualWeather) {
                     ForEach(["Automatic", "Mild", "Rainy", "Cold or snow", "Hot and sunny"], id: \.self) { choice in
                         #if DEBUG
                         Text(choice).tag(choice)
@@ -280,14 +359,16 @@ struct TripEditor: View {
                         #endif
                     }
                 }
-                if creating {
-                    Picker("Template", selection: $templateID) {
-                        Text("None").tag(nil as UUID?)
-                        ForEach(TemplateIndex.builtIn + templates) { Text($0.name).tag(Optional($0.id)) }
+                DisclosureGroup("More packing options") {
+                    TextField("Special items, separated by commas", text: $trip.specialItems, axis: .vertical)
+                    if creating {
+                        Picker("Template", selection: $templateID) {
+                            Text("None").tag(nil as UUID?)
+                            ForEach(TemplateIndex.builtIn + templates) { Text($0.name).tag(Optional($0.id)) }
+                        }
                     }
                 }
             }
-            Section { LabeledContent("Destination", value: trip.destination); LabeledContent("Duration", value: "\(trip.days) days") }
         }
     }
 
@@ -310,11 +391,12 @@ struct TripEditor: View {
 struct TagPicker: View {
     @Binding var values: Set<TripType>
     var all: [TripType]
+    var title = "Trip types"
     var body: some View {
         List(all) { type in
             Toggle(type.rawValue, isOn: Binding(get: { values.contains(type) }, set: { enabled in
                 if enabled { values.insert(type) } else { values.remove(type) }
             }))
-        }.navigationTitle("Preferences")
+        }.navigationTitle(title)
     }
 }

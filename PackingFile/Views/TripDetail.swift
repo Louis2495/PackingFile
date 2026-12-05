@@ -25,16 +25,13 @@ struct TripDetail: View {
     var body: some View {
         if let trip = store.library.trips.first(where: { $0.id == id }) {
             VStack(spacing: 0) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack {
-                        ForEach(TripSection.allCases) { screen in
-                            Button { section = screen } label: {
-                                Text(screen.rawValue).font(.subheadline.weight(.semibold)).padding(.horizontal, 13).padding(.vertical, 8)
-                                    .foregroundColor(section == screen ? .white : .primary)
-                                    .background(section == screen ? Color(red: 0.04, green: 0.365, blue: 0.345) : Color.secondary.opacity(0.12), in: Capsule())
-                            }.buttonStyle(.plain).accessibilityAddTraits(section == screen ? .isSelected : [])
-                        }
-                    }.padding(.horizontal).padding(.vertical, 8)
+                sectionBar
+                if isToolSelected {
+                    Text(section.rawValue).font(.headline)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 4)
+                        .accessibilityAddTraits(.isHeader)
                 }
                 switch section {
                 case .overview: overview(trip)
@@ -106,6 +103,46 @@ struct TripDetail: View {
                 }
             }
         } else { Text("This trip is unavailable.").foregroundStyle(.secondary) }
+    }
+
+    private var sectionBar: some View {
+        HStack(spacing: 8) {
+            sectionButton(.packing, icon: "checklist")
+            sectionButton(.overview, icon: "map")
+            Menu {
+                Button { section = .shopping } label: { Label("Shopping", systemImage: "cart") }
+                Button { section = .documents } label: { Label("Documents", systemImage: "folder") }
+                Button { section = .timeline } label: { Label("Timeline", systemImage: "calendar") }
+                Button { section = .bags } label: { Label("Luggage", systemImage: "suitcase") }
+            } label: {
+                Image(systemName: "square.grid.2x2")
+                    .foregroundStyle(isToolSelected ? PackingPalette.ink : Color.primary)
+                    .frame(width: 46, height: 44)
+                    .background(isToolSelected ? PackingPalette.peach : Color.secondary.opacity(0.10), in: RoundedRectangle(cornerRadius: 11))
+                    .accessibilityLabel(isToolSelected ? "Trip tools, \(section.rawValue) selected" : "Trip tools")
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(.background)
+    }
+
+    private var isToolSelected: Bool { section != .overview && section != .packing }
+
+    private func sectionButton(_ option: TripSection, icon: String) -> some View {
+        Button { section = option } label: {
+            ViewThatFits(in: .horizontal) {
+                Label(option.rawValue, systemImage: icon)
+                Text(option.rawValue)
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(section == option ? PackingPalette.ink : Color.primary)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .padding(.horizontal, 4)
+            .background(section == option ? PackingPalette.lime : Color.secondary.opacity(0.10), in: RoundedRectangle(cornerRadius: 11))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(section == option ? .isSelected : [])
     }
 
     private func overview(_ trip: Trip) -> some View {

@@ -10,7 +10,7 @@ PackingFile is an offline-first iOS travel organizer. Create a trip, pick applic
 
 The project targets iOS 16 and uses Swift 5.7-compatible syntax and APIs intended for Xcode 14.2. It has no third-party build dependencies. For installation on a device, select a signing team and use a unique bundle identifier as needed.
 
-Use **Home → Create a trip** to generate your first list. Try beach and ski trips with the same dates to see the difference. Edit an item to adjust quantities, assign a bag, or flag it for purchase. Use the trip’s overflow menu to export the list or save it as a template.
+Use **Home → Plan a trip** to generate your first list. Try beach and ski trips with the same dates to see the difference. Edit an item to adjust quantities, assign a bag, or flag it for purchase. Use the trip’s overflow menu to export the list or save it as a template.
 
 ## Permissions and weather
 
