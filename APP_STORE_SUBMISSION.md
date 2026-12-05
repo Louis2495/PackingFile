@@ -46,10 +46,13 @@ Once the app record exists, return to Xcode Organizer. Select the new archive, c
 | Subtitle | Smart travel packing lists |
 | Primary Category | Travel |
 | Secondary Category | Productivity |
+| License Agreement | Use the Apple Standard License Agreement unless you have a reviewed custom agreement. |
 | Content Rights | Answer that the Release app does not contain, show or access third-party content supplied by the app. It opens files the user chooses to import. Reassess if you add a forecast or bundled third-party content. |
 | Age Rating | Complete the questionnaire using the answers below. Let Apple calculate the rating. Leave Made for Kids off and use the calculated rating without an override unless your distribution requires a higher age. |
 | App Pricing | Free / $0.00. If a base country or region is required, use your actual base storefront. |
 | Distribution method | Public App Store. Leave private/custom distribution off. |
+| iPhone and iPad Apps on Apple Silicon Macs | If shown, opt out for the initial release unless you have tested this build on Apple silicon. |
+| iPhone and iPad Apps on Apple Vision Pro | If shown, opt out for the initial release unless you have tested the compatible app on visionOS. |
 | Availability | Select only countries and regions where you want the app available and can meet local requirements. Do not select regions just to complete the form. |
 | EU Digital Services Act | If distributing in the EU, declare your actual trader status under the DSA. Traders provide verified contact information Apple displays publicly. If you cannot complete the applicable requirements, leave EU storefronts unavailable until resolved. |
 | Regional licenses or declarations | Supply required documents only for storefronts you select and only if they apply to your actual distribution. |
