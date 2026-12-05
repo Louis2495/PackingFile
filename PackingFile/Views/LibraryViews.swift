@@ -43,6 +43,9 @@ struct PrivacyView: View {
     var body: some View {
         List {
             Section("Your information") {
+                if let policy = URL(string: "https://louis2495.github.io/PackingFile/privacy.html") {
+                    Link("Open privacy policy", destination: policy)
+                }
                 Text("PackingFile stores trips, checklists, preferences and attachments on your device. The App Store build has no account, advertising, tracking or developer data collection.")
                 Text("Device backups are managed by your Apple settings. Files you export can be read by the people and apps you share them with.")
             }

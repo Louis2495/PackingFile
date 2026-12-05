@@ -12,7 +12,7 @@ This walkthrough assumes a free, public, English (U.S.) launch on iPhone and iPa
 
 ## 2. Publish and verify your public URLs
 
-The repository contains the website, privacy policy, and support page in `docs/`. On GitHub, open **Settings → Pages → Build and deployment**. Choose **Deploy from a branch**, **main**, and **/docs**, then **Save**. Enable **Issues** in repo settings if using the provided support link. Verify all three URLs and their support links in a signed-out browser. If Pages is unavailable for the repository, host the same directory on a public HTTPS site and use those URLs instead.
+The repository contains the website, privacy policy, and support page in `docs/`. On GitHub, open **Settings → Pages → Build and deployment**. Choose **Deploy from a branch**, **main**, and **/docs**, then **Save**. Enable **Issues** in repo settings if using the provided support link. Verify all three URLs and their support links in a signed-out browser. If Pages is unavailable for the repository, host the same directory on a public HTTPS site and use those URLs instead. Also update the privacy policy link in `PackingFile/Views/LibraryViews.swift` and rebuild. On your device, open **Profile → Privacy and data → Open privacy policy** and verify that it loads.
 
 | App Store Connect field | Value after confirming the page works |
 | --- | --- |
