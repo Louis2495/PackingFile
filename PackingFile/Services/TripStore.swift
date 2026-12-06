@@ -18,6 +18,7 @@ final class TripStore: ObservableObject {
     @Published var error: String?
     private let container: NSPersistentContainer
     private var ready = false
+    private var notificationUpdate: Task<Void, Never>?
 
     init(memory: Bool = false, url: URL? = nil) {
         container = NSPersistentContainer(name: "PackingFile", managedObjectModel: Self.model())
@@ -176,8 +177,51 @@ final class TripStore: ObservableObject {
         next.trips.removeAll { $0.id == trip.id }
         if replace(next) {
             ReminderService.cancel(trip.reminders.map(\.id))
+            refreshReminderNotifications()
             if let photo = trip.photo { try? LocalFiles.remove(photo) }
             for document in trip.documents { try? LocalFiles.remove(document.filename) }
+        }
+    }
+
+    var reminderAlertsEnabled: Bool { library.profile.reminderAlertsEnabled ?? true }
+
+    func setReminderAlerts(_ enabled: Bool) {
+        var next = library
+        next.profile.reminderAlertsEnabled = enabled
+        guard replace(next) else { return }
+        refreshReminderNotifications(requestPermission: enabled)
+    }
+
+    func refreshReminderNotifications(requestPermission: Bool = false) {
+        let previous = notificationUpdate
+        previous?.cancel()
+        if !reminderAlertsEnabled { ReminderService.cancelAll() }
+        notificationUpdate = Task { [weak self] in
+            await previous?.value
+            guard let self = self, !Task.isCancelled else { return }
+            guard self.reminderAlertsEnabled else {
+                ReminderService.cancelAll()
+                return
+            }
+            do {
+                let allowed = try await ReminderService.authorize(request: requestPermission)
+                try Task.checkCancellation()
+                guard allowed else {
+                    if requestPermission { self.error = TravelError.permission.localizedDescription }
+                    return
+                }
+                let personal = self.library.personalReminders.map { ($0, nil as String?) }
+                let attached = self.library.trips.flatMap { trip in trip.reminders.map { ($0, Optional(trip.name)) } }
+                let reminders = (personal + attached).filter { $0.0.repeatDaily || $0.0.date > Date() }
+                try await ReminderService.removeObsoleteRequests(keeping: Set(reminders.map { $0.0.id.uuidString }))
+                for (reminder, trip) in reminders {
+                    try await ReminderService.schedule(reminder, trip: trip)
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                if !Task.isCancelled { self.error = error.localizedDescription }
+            }
         }
     }
 

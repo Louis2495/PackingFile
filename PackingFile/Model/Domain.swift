@@ -184,6 +184,7 @@ struct Profile: Codable {
     var forgotten = ""
     var includePersonalItems = true
     var personalReminders: [Reminder]?
+    var reminderAlertsEnabled: Bool?
 }
 
 struct Trip: Codable, Identifiable {
@@ -251,14 +252,13 @@ extension String {
 }
 
 enum TravelError: LocalizedError {
-    case noLocation, invalidResponse, invalidArchive, permission, expiredReminder
+    case noLocation, invalidResponse, invalidArchive, permission
     var errorDescription: String? {
         switch self {
         case .noLocation: return "No destination matched. Try adding the country."
         case .invalidResponse: return "Weather is temporarily unavailable."
         case .invalidArchive: return "This is not a valid PackingFile backup."
-        case .permission: return "Allow notifications in Settings to receive alerts. Your reminder can still be saved."
-        case .expiredReminder: return "Choose a reminder time in the future."
+        case .permission: return "Allow PackingFile notifications in iOS Settings to receive reminder alerts."
         }
     }
 }

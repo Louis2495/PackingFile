@@ -57,10 +57,19 @@ enum ForecastService {
 }
 
 enum ReminderService {
-    static func schedule(_ reminder: Reminder, trip: String? = nil) async throws {
-        guard reminder.repeatDaily || reminder.date > Date() else { throw TravelError.expiredReminder }
+    static func authorize(request: Bool) async throws -> Bool {
         let center = UNUserNotificationCenter.current()
-        guard try await center.requestAuthorization(options: [.alert, .badge, .sound]) else { throw TravelError.permission }
+        if request { return try await center.requestAuthorization(options: [.alert, .badge, .sound]) }
+        switch await center.notificationSettings().authorizationStatus {
+        case .authorized, .provisional, .ephemeral: return true
+        default: return false
+        }
+    }
+
+    static func schedule(_ reminder: Reminder, trip: String? = nil) async throws {
+        guard reminder.repeatDaily || reminder.date > Date() else { return }
+        try Task.checkCancellation()
+        let center = UNUserNotificationCenter.current()
         let content = UNMutableNotificationContent()
         content.title = reminder.title
         if let trip = trip { content.body = trip }
@@ -68,6 +77,17 @@ enum ReminderService {
         let fields: Set<Calendar.Component> = reminder.repeatDaily ? [.hour, .minute] : [.year, .month, .day, .hour, .minute, .second]
         let trigger = UNCalendarNotificationTrigger(dateMatching: Calendar.current.dateComponents(fields, from: reminder.date), repeats: reminder.repeatDaily)
         try await center.add(UNNotificationRequest(identifier: reminder.id.uuidString, content: content, trigger: trigger))
+    }
+
+    static func removeObsoleteRequests(keeping ids: Set<String>) async throws {
+        let center = UNUserNotificationCenter.current()
+        let pending = await center.pendingNotificationRequests()
+        try Task.checkCancellation()
+        center.removePendingNotificationRequests(withIdentifiers: pending.map(\.identifier).filter { !ids.contains($0) })
+    }
+
+    static func cancelAll() {
+        UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
     }
 
     static func cancel(_ ids: [UUID]) {

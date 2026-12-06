@@ -90,8 +90,8 @@ struct HomeView: View {
         .navigationTitle("PackingFile")
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
-                NavigationLink(destination: PrivacyView()) {
-                    Image(systemName: "hand.raised").accessibilityLabel("Privacy & Data")
+                NavigationLink(destination: SettingsView()) {
+                    Image(systemName: "gearshape").accessibilityLabel("Settings")
                 }
             }
             ToolbarItemGroup(placement: .navigationBarTrailing) {
@@ -104,16 +104,8 @@ struct HomeView: View {
 
     private func hero(_ trip: Trip?) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Image(systemName: trip == nil ? "suitcase.rolling" : "airplane")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(PackingPalette.ink)
-                    .frame(width: 44, height: 44)
-                    .background(PackingPalette.lime, in: RoundedRectangle(cornerRadius: 14))
-                    .accessibilityHidden(true)
-                if let trip = trip {
-                    Text(departureText(trip)).font(.subheadline.weight(.semibold)).foregroundStyle(PackingPalette.lime)
-                }
+            if let trip = trip {
+                Text(departureText(trip)).font(.subheadline.weight(.semibold)).foregroundStyle(PackingPalette.lime)
             }
             if let trip = trip {
                 VStack(alignment: .leading, spacing: 4) {
@@ -136,11 +128,25 @@ struct HomeView: View {
         }
         .foregroundStyle(.white)
         .padding(24)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 236, alignment: .bottomLeading)
         .background {
-            RoundedRectangle(cornerRadius: 26)
-                .fill(LinearGradient(colors: [PackingPalette.ink, PackingPalette.leaf], startPoint: .topLeading, endPoint: .bottomTrailing))
+            GeometryReader { geometry in
+                Image("HomeHero")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: geometry.size.width, height: geometry.size.height)
+                    .clipped()
+                    .accessibilityHidden(true)
+                    .overlay {
+                        LinearGradient(
+                            colors: [PackingPalette.ink.opacity(0.96), PackingPalette.ink.opacity(0.56), .black.opacity(0.26)],
+                            startPoint: .leading, endPoint: .trailing
+                        )
+                    }
+            }
+            .background(PackingPalette.ink)
         }
+        .clipShape(RoundedRectangle(cornerRadius: 26))
     }
 
     private func heroAction(_ title: String, icon: String) -> some View {

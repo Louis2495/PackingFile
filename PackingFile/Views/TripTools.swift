@@ -152,7 +152,10 @@ struct TimelineView: View {
                         .buttonStyle(.plain)
                         .swipeActions {
                             Button("Delete", role: .destructive) {
-                                if store.change(trip.id, { $0.reminders.removeAll { $0.id == reminder.id } }) { ReminderService.cancel([reminder.id]) }
+                                if store.change(trip.id, { $0.reminders.removeAll { $0.id == reminder.id } }) {
+                                    ReminderService.cancel([reminder.id])
+                                    store.refreshReminderNotifications()
+                                }
                             }
                         }
                 }
@@ -201,10 +204,7 @@ struct ReminderEditor: View {
                         let value = reminder
                         if save(value) {
                             dismiss()
-                            Task {
-                                do { try await ReminderService.schedule(value, trip: trip?.name) }
-                                catch { ReminderService.cancel([value.id]); store.error = error.localizedDescription }
-                            }
+                            store.refreshReminderNotifications(requestPermission: true)
                         }
                     }.disabled(reminder.title.trimmed.isEmpty || (!reminder.repeatDaily && reminder.date <= Date()))
                 }
@@ -256,7 +256,10 @@ struct ReminderIndex: View {
                             Button("Delete", role: .destructive) {
                                 var next = store.library
                                 next.personalReminders.removeAll { $0.id == entry.id }
-                                if store.replace(next) { ReminderService.cancel([entry.id]) }
+                                if store.replace(next) {
+                                    ReminderService.cancel([entry.id])
+                                    store.refreshReminderNotifications()
+                                }
                             }
                         }
                 }
