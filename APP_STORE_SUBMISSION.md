@@ -1,18 +1,18 @@
 # Submit PackingFile 1.0 to the App Store
 
-This walkthrough assumes a free, public, English (U.S.) launch on iPhone and iPad with no in-app purchases, accounts, ads or tracking. It uses the **Release** configuration, which supports manual weather conditions and has no online forecasts. Use your own legal, contact and regional information wherever this guide says so. App Store Connect can show additional fields based on your account and storefronts.
+This walkthrough assumes a free, public, English (U.S.) launch on iPhone and iPad with no in-app purchases, accounts, ads or tracking. It uses the **Release** configuration, which supports manual weather conditions and automatic forecasts from Apple Weather. Use your own legal, contact and regional information wherever this guide says so. App Store Connect can show additional fields based on your account and storefronts.
 
 ## 1. Prepare your developer team and build
 
 1. Use a Mac with an Xcode release that meets Apple’s current upload requirements. Apple’s requirement effective April 28, 2026 is the iOS 26 SDK or later for iOS uploads. Check the requirements page immediately before upload. The app’s minimum supported OS is still iOS 16. [Apple upload requirements](https://developer.apple.com/news/upcoming-requirements/)
-2. In [Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources/identifiers/list), choose **Identifiers → + → App IDs → App**. Enter **Description** “PackingFile” and **Bundle ID** “Explicit” → `com.louis2495.packingfile`. Leave optional capabilities off. If this ID is unavailable, register a unique one and use it in both Xcode and App Store Connect.
+2. In [Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources/identifiers/list), choose **Identifiers → + → App IDs → App**. Enter **Description** “PackingFile” and **Bundle ID** “Explicit” → `com.louis2495.packingfile`. Enable **WeatherKit** on the App ID. Leave other optional capabilities off. If this ID is unavailable, register a unique one and use it in both Xcode and App Store Connect.
 3. Open `PackingFile.xcodeproj` and select the app target **PackingFile → Signing & Capabilities**. Enable **Automatically manage signing** and pick your paid developer **Team**. Confirm **Bundle Identifier** matches the registered identifier. In **General** set **Version** to `1.0` and **Build** to `1` for the first upload. Increment the build number for replacements.
-4. Run the build on an iPhone and iPad, ideally including a device on the oldest iOS version you support. Test creating a trip, changing and packing an item, importing and opening a PDF, photographing a document, receiving a local reminder, exporting a backup and restoring it. Repeat the core flow in Airplane Mode. Check portrait and landscape on iPad. An unsigned CI archive does not validate your signing or physical-device behavior.
+4. Run the build on an iPhone and iPad, ideally including a device on the oldest iOS version you support. Test creating a trip, changing and packing an item, importing and opening a PDF, photographing a document, receiving a personal reminder, exporting a packing list, and viewing a forecast for a supported destination in the next few days. Repeat the core flow in Airplane Mode. Check portrait and landscape on iPad. An unsigned CI archive does not validate your signing or physical-device behavior.
 5. In Xcode choose the shared **PackingFile** scheme and **Any iOS Device (arm64)**. Choose **Product → Archive**. Keep the archive in Organizer for step 3. There are no release API keys, accounts or environment secrets to configure.
 
 ## 2. Publish and verify your public URLs
 
-The repository contains the website, privacy policy, and support page in `docs/`. On GitHub, open **Settings → Pages → Build and deployment**. Choose **Deploy from a branch**, **main**, and **/docs**, then **Save**. Enable **Issues** in repo settings if using the provided support link. Verify all three URLs and their support links in a signed-out browser. If Pages is unavailable for the repository, host the same directory on a public HTTPS site and use those URLs instead. Also update the privacy policy link in `PackingFile/Views/LibraryViews.swift` and rebuild. On your device, open **Profile → Privacy and data → Open privacy policy** and verify that it loads.
+The repository contains the website, privacy policy, and support page in `docs/`. On GitHub, open **Settings → Pages → Build and deployment**. Choose **Deploy from a branch**, **main**, and **/docs**, then **Save**. Enable **Issues** in repo settings if using the provided support link. Verify all three URLs and their support links in a signed-out browser. If Pages is unavailable for the repository, host the same directory on a public HTTPS site and use those URLs instead. Also update the privacy policy link in `PackingFile/Views/LibraryViews.swift` and rebuild. On your device, open **Home → Privacy & Data → Full privacy policy** and verify that it loads.
 
 | App Store Connect field | Value after confirming the page works |
 | --- | --- |
@@ -47,7 +47,7 @@ Once the app record exists, return to Xcode Organizer. Select the new archive, c
 | Primary Category | Travel |
 | Secondary Category | Productivity |
 | License Agreement | Use the Apple Standard License Agreement unless you have a reviewed custom agreement. |
-| Content Rights | Answer that the Release app does not contain, show or access third-party content supplied by the app. It opens files the user chooses to import. Reassess if you add a forecast or bundled third-party content. |
+| Content Rights | The app displays Apple Weather forecasts under your WeatherKit agreement. If asked whether the app includes third-party content, identify that content and confirm you have the necessary rights under the agreement. |
 | Age Rating | Complete the questionnaire using the answers below. Let Apple calculate the rating. Leave Made for Kids off and use the calculated rating without an override unless your distribution requires a higher age. |
 | App Pricing | Free / $0.00. If a base country or region is required, use your actual base storefront. |
 | Distribution method | Public App Store. Leave private/custom distribution off. |
@@ -64,7 +64,7 @@ For the age-rating form, choose **No** for parental controls, age assurance, unr
 
 ## 5. App Privacy and export compliance
 
-1. In **App Privacy**, enter the verified **Privacy Policy URL**, then choose **Get Started → No, we do not collect data from this app**. Publish the answers. This answer is for the supplied Release archive with no online weather, analytics SDK or developer server. Local checklists, documents, the camera, system share sheet and local reminders do not send data to PackingFile. Review the privacy label again before uploading a build that changes those behaviors. [Apple privacy details](https://developer.apple.com/app-store/app-privacy-details/)
+1. In **App Privacy**, enter the verified **Privacy Policy URL**, then choose **Get Started → No, we do not collect data from this app**. Publish the answers. PackingFile has no analytics SDK or developer server. Apple Weather receives the fixed coordinates of the selected destination when Overview loads. The app does not request device location. Verify your privacy answers against your current Apple Developer agreements and this implementation before publishing. [Apple privacy details](https://developer.apple.com/app-store/app-privacy-details/)
 2. In **Build** or **App Encryption Documentation**, if asked whether the app uses non-exempt encryption, answer **No** for this Release archive. It does not implement custom encryption and its ZIP exports are unencrypted. The archive carries `ITSAppUsesNonExemptEncryption = NO`. If the form instead offers cryptography categories, choose the option corresponding to none of the listed non-exempt algorithms for this binary. [Apple export compliance](https://developer.apple.com/help/app-store-connect/manage-app-information/overview-of-export-compliance/)
 
 ## 6. Fill in iOS App Version 1.0
@@ -93,7 +93,7 @@ For the age-rating form, choose **No** for parental controls, age assurance, unr
 > - Check off items, adjust quantities and see what’s left to pack.
 > - Assign items to bags and estimate packed weight.
 > - Organize shopping, travel documents and local reminders.
-> - Export packing lists or full backups.
+> - Export packing lists as PDF or CSV.
 >
 > Your trips and checklists work offline. No account required.
 
@@ -120,6 +120,6 @@ In Simulator, use **File → Save Screenshot** or **⌘S**. Upload the PNGs in *
 
 **Review notes to paste**
 
-> PackingFile works offline and requires no sign-in. To try the core flow, tap Plan a trip on Home, enter an example destination and dates, and select a trip type such as Skiing or Beach vacation. Tap Build packing list to open the checklist. Tap an item’s circle to mark it packed or tap its name to edit it. In Overview, you can update the expected weather conditions. Use the trip tools button for shopping, documents, timeline and luggage. Camera access is optional for photographing documents. Local notifications are optional for reminders. Profile contains privacy information and backup and restore.
+> PackingFile works offline and requires no sign-in. To try the core flow, tap Plan a trip on Home, choose a supported destination and dates, and select a trip type such as Skiing or Beach vacation. Tap Build packing list to open the checklist. Tap an item’s circle to mark it packed or tap its name to edit it. Open Overview to see the forecast load automatically for in-range dates. Swipe sideways through daily weather cards. Use the trip tools button for shopping, documents, timeline and luggage. Camera access is optional for photographing documents. Local notifications are optional for reminders. Home offers Privacy & Data and personal reminders.
 
 Save the listing, finish any account-specific agreement or compliance banners, add the app version for review, review the submission summary and select **Submit to App Review** when you are ready. If you want another person to test before review, use TestFlight with the same Release archive. On approval, inspect the listing and choose **Release This Version** for manual release. [Apple submission guide](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-app/)

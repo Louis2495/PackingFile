@@ -183,7 +183,7 @@ struct ReminderEditor: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var store: TripStore
     @State var reminder: Reminder
-    let trip: Trip
+    let trip: Trip?
 
     var body: some View {
         NavigationStack {
@@ -199,13 +199,10 @@ struct ReminderEditor: View {
                     Button("Save") {
                         reminder.title = reminder.title.trimmed
                         let value = reminder
-                        if store.change(trip.id, {
-                            if let i = $0.reminders.firstIndex(where: { $0.id == value.id }) { $0.reminders[i] = value }
-                            else { $0.reminders.append(value) }
-                        }) {
+                        if save(value) {
                             dismiss()
                             Task {
-                                do { try await ReminderService.schedule(value, trip: trip.name) }
+                                do { try await ReminderService.schedule(value, trip: trip?.name) }
                                 catch { ReminderService.cancel([value.id]); store.error = error.localizedDescription }
                             }
                         }
@@ -214,30 +211,68 @@ struct ReminderEditor: View {
             }
         }
     }
+
+    private func save(_ reminder: Reminder) -> Bool {
+        func upsert(_ reminders: inout [Reminder]) {
+            if let index = reminders.firstIndex(where: { $0.id == reminder.id }) { reminders[index] = reminder }
+            else { reminders.append(reminder) }
+        }
+        if let trip = trip { return store.change(trip.id) { upsert(&$0.reminders) } }
+        var next = store.library
+        upsert(&next.personalReminders)
+        return store.replace(next)
+    }
 }
 
 private struct TimelineEntry: Identifiable {
-    let trip: Trip
+    let trip: Trip?
     let reminder: Reminder
     var id: UUID { reminder.id }
 }
 
 struct ReminderIndex: View {
     @EnvironmentObject private var store: TripStore
+    @State private var editing: Reminder?
+
     var body: some View {
-        let reminders = store.library.trips.flatMap { trip in trip.reminders.map { TimelineEntry(trip: trip, reminder: $0) } }
+        let tripReminders = store.library.trips.flatMap { trip in trip.reminders.map { TimelineEntry(trip: trip, reminder: $0) } }
+        let personal = store.library.personalReminders.map { TimelineEntry(trip: nil, reminder: $0) }
+        let reminders = (tripReminders + personal)
             .filter { $0.reminder.repeatDaily || $0.reminder.date > Date() }
             .sorted { next($0.reminder) < next($1.reminder) }
         List {
             if reminders.isEmpty { Text("No upcoming reminders.").foregroundStyle(.secondary) }
             ForEach(reminders) { entry in
-                let trip = entry.trip
-                let reminder = entry.reminder
-                NavigationLink(destination: TripDetail(id: trip.id, initial: .timeline)) {
-                    VStack(alignment: .leading, spacing: 6) { Text(trip.name).font(.caption); ReminderRow(reminder: reminder) }
+                if let trip = entry.trip {
+                    NavigationLink(destination: TripDetail(id: trip.id, initial: .timeline)) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(trip.name).font(.caption)
+                            ReminderRow(reminder: entry.reminder)
+                        }
+                    }
+                } else {
+                    Button { editing = entry.reminder } label: { ReminderRow(reminder: entry.reminder) }
+                        .swipeActions {
+                            Button("Delete", role: .destructive) {
+                                var next = store.library
+                                next.personalReminders.removeAll { $0.id == entry.id }
+                                if store.replace(next) { ReminderService.cancel([entry.id]) }
+                            }
+                        }
                 }
             }
-        }.navigationTitle("Upcoming reminders")
+        }
+        .navigationTitle("Upcoming reminders")
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button {
+                    editing = Reminder(date: Date().addingTimeInterval(3600))
+                } label: {
+                    Image(systemName: "plus").accessibilityLabel("Add personal reminder")
+                }
+            }
+        }
+        .sheet(item: $editing) { ReminderEditor(reminder: $0, trip: nil) }
     }
 
     private func next(_ reminder: Reminder) -> Date {
@@ -263,7 +298,7 @@ struct DocumentsView: View {
                 if UIImagePickerController.isSourceTypeAvailable(.camera) {
                     Button("Photograph document") { camera = true }
                 }
-                if trip.documents.isEmpty { Text("Documents stay on this device. Export a backup to keep a separate copy.").font(.footnote).foregroundStyle(.secondary) }
+                if trip.documents.isEmpty { Text("Documents stay on this device. Export a document to keep a separate copy.").font(.footnote).foregroundStyle(.secondary) }
             }
             ForEach(trip.documents.filter { search.trimmed.isEmpty || ($0.title + " " + $0.kind + " " + $0.notes).localizedCaseInsensitiveContains(search) }) { document in
                 NavigationLink(destination: DocumentDetail(document: document, trip: trip.id)) {

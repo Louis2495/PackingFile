@@ -5,6 +5,11 @@ import SwiftUI
 struct Library: Codable {
     var trips: [Trip] = []
     var profile = Profile()
+
+    var personalReminders: [Reminder] {
+        get { profile.personalReminders ?? [] }
+        set { profile.personalReminders = newValue }
+    }
 }
 
 @MainActor

@@ -1,9 +1,6 @@
 import SwiftUI
 import PhotosUI
 import UIKit
-#if DEBUG
-import CoreLocation
-#endif
 
 struct TripDetail: View {
     @EnvironmentObject private var store: TripStore
@@ -62,8 +59,16 @@ struct TripDetail: View {
                         next.items = current.items; next.removed = current.removed; next.bags = current.bags
                         next.documents = current.documents; next.reminders = current.reminders; next.photo = current.photo; next.dismissed = current.dismissed
                         if current.destination == next.destination && current.departure == next.departure && current.returning == next.returning {
-                            next.weather = current.weather; next.weatherPlace = current.weatherPlace
-                        } else { next.weather = []; next.weatherPlace = nil }
+                            next.weather = current.weather
+                            next.weatherPlace = current.weatherPlace
+                            next.weatherUpdated = current.weatherUpdated
+                            next.weatherAttribution = current.weatherAttribution
+                        } else {
+                            next.weather = []
+                            next.weatherPlace = nil
+                            next.weatherUpdated = nil
+                            next.weatherAttribution = nil
+                        }
                         current = next
                     }
                 }
@@ -163,83 +168,151 @@ struct TripDetail: View {
 
 struct ForecastSection: View {
     @EnvironmentObject private var store: TripStore
-    #if DEBUG
-    @StateObject private var location = LocationService()
+    @Environment(\.colorScheme) private var colorScheme
     @State private var loading = false
-    @State private var consent: String?
     @State private var status: String?
-    #endif
     let trip: Trip
+
+    private struct RequestID: Equatable {
+        let destination: String
+        let departure: Date
+        let returning: Date
+    }
+
+    private var requestID: RequestID {
+        RequestID(destination: trip.destination, departure: trip.departure, returning: trip.returning)
+    }
 
     var body: some View {
         Section("Weather") {
+            if let attribution = trip.weatherAttribution, !trip.weather.isEmpty {
+                forecastCards(attribution)
+                if trip.weather.count < trip.days {
+                    Text("Forecasts cover some of your trip dates.").font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            if loading {
+                ProgressView("Updating forecast…")
+            } else if let status = status {
+                Text(status).font(.footnote).foregroundStyle(.secondary)
+            }
             Picker("Expected conditions", selection: Binding(
                 get: { trip.manualWeather },
                 set: { choice in store.change(trip.id) { $0.manualWeather = choice } }
             )) {
-                ForEach(["Automatic", "Mild", "Rainy", "Cold or snow", "Hot and sunny"], id: \.self) { choice in
-                    #if DEBUG
-                    Text(choice).tag(choice)
-                    #else
-                    Text(choice == "Automatic" ? "Unspecified" : choice).tag(choice)
-                    #endif
-                }
+                ForEach(["Automatic", "Mild", "Rainy", "Cold or snow", "Hot and sunny"], id: \.self) { Text($0) }
             }
-            #if DEBUG
-            if trip.weather.isEmpty { Text(status ?? "No forecast saved. Forecasts are available for up to 16 days.").font(.footnote).foregroundStyle(.secondary) }
-            else {
-                Text("Open-Meteo forecast · \(trip.weatherPlace ?? trip.destination)").font(.footnote)
-                ForEach(trip.weather) { day in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("\(day.date) · \(day.condition)").font(.headline)
-                        Text("\(USUnits.fahrenheit(day.high).formatted(.number.precision(.fractionLength(0))))° / \(USUnits.fahrenheit(day.low).formatted(.number.precision(.fractionLength(0))))°F · Rain \(Int(day.rain))%")
-                        Text("Wind \(USUnits.milesPerHour(day.wind).formatted(.number.precision(.fractionLength(0)))) mph · UV \(Int(day.uv))").foregroundStyle(.secondary)
-                    }.font(.subheadline)
-                }
-            }
-            if loading { ProgressView("Fetching weather…") }
-            Button("Look up destination forecast") { consent = "Destination" }.disabled(loading)
-            Button("Look up current location") { consent = "Current location" }.disabled(loading)
-            #endif
         }
-        #if DEBUG
-        .confirmationDialog("Send location to Open-Meteo?", isPresented: Binding(get: { consent != nil }, set: { if !$0 { consent = nil } }), titleVisibility: .visible) {
-            Button("Look up \(consent ?? "forecast")") {
-                if consent == "Current location" {
-                    loading = true
-                    location.request { coordinate in
-                        if let coordinate = coordinate { refresh(coordinate) }
-                        else { loading = false; store.error = "Current location is unavailable. You can search by destination." }
-                    }
-                } else { refresh(nil) }
-                consent = nil
-            }
-        } message: { Text("Only the city search or approximate coordinates are sent. Trips and documents stay on your device.") }
-        #endif
+        .task(id: requestID) { await refresh() }
     }
 
-    #if DEBUG
-    private func refresh(_ coordinate: CLLocationCoordinate2D?) {
-        loading = true
-        Task {
-            defer { loading = false }
-            do {
-                let (place, forecast) = try await ForecastService.forecast(trip, coordinate: coordinate)
-                guard let current = store.library.trips.first(where: { $0.id == trip.id }),
-                      current.destination == trip.destination, current.departure == trip.departure, current.returning == trip.returning else { return }
-                let old = Dictionary(current.weather.map { ($0.date, $0) }, uniquingKeysWith: { a, _ in a })
-                let changed = current.weatherPlace == place && forecast.contains { day in
-                    guard let prior = old[day.date] else { return false }
-                    return abs(day.high - prior.high) >= 5 || abs(day.low - prior.low) >= 5 || abs(day.rain - prior.rain) >= 35
+    private func forecastCards(_ attribution: ForecastAttribution) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: 10) {
+                    ForEach(trip.weather.sorted { $0.date < $1.date }) { day in
+                        ForecastCard(day: day)
+                    }
                 }
-                if store.change(trip.id, { $0.weather = forecast; $0.weatherPlace = place }), changed {
-                    status = "Forecast changed. Review your packing list."
-                    await ReminderService.weatherChanged(trip: current.name)
-                } else if forecast.isEmpty { status = "No forecast covers these dates. Set a manual weather override in Edit trip." }
-            } catch { store.error = error.localizedDescription }
+                .padding(.bottom, 4)
+            }
+            HStack {
+                Link(destination: attribution.legalPage) {
+                    AsyncImage(url: colorScheme == .dark ? attribution.lightMark : attribution.darkMark) { image in
+                        image.resizable().scaledToFit().frame(height: 15)
+                    } placeholder: {
+                        Text("Apple Weather").font(.caption)
+                    }
+                    .accessibilityLabel("Apple Weather attribution")
+                }
+                Spacer(minLength: 6)
+                if let updated = trip.weatherUpdated {
+                    Text("Updated \(updated.formatted(date: .abbreviated, time: .shortened))")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    @MainActor private func refresh() async {
+        status = nil
+        guard let destination = trip.supportedDestination else {
+            status = "Choose a supported destination in Edit trip to see its forecast."
+            return
+        }
+        if let updated = trip.weatherUpdated, Date().timeIntervalSince(updated) < 3_600 { return }
+        loading = true
+        defer { loading = false }
+        do {
+            let result = try await ForecastService.forecast(trip, destination: destination)
+            try Task.checkCancellation()
+            guard let current = store.library.trips.first(where: { $0.id == trip.id }),
+                  current.destination == requestID.destination, current.departure == requestID.departure,
+                  current.returning == requestID.returning else { return }
+            if let result = result {
+                store.change(trip.id) {
+                    $0.weather = result.days
+                    $0.weatherPlace = destination.id
+                    $0.weatherUpdated = Date()
+                    $0.weatherAttribution = result.attribution
+                }
+            } else {
+                if !current.weather.isEmpty {
+                    store.change(trip.id) {
+                        $0.weather = []
+                        $0.weatherPlace = nil
+                        $0.weatherUpdated = nil
+                        $0.weatherAttribution = nil
+                    }
+                }
+                status = "No forecast is available for these dates."
+            }
+        } catch is CancellationError {
+            return
+        } catch {
+            if !Task.isCancelled {
+                status = trip.weatherAttribution == nil
+                    ? "Forecast unavailable. You can still choose the expected conditions."
+                    : "Couldn’t update the forecast. Showing the last saved forecast."
+            }
         }
     }
-    #endif
+}
+
+private struct ForecastCard: View {
+    @ScaledMetric(relativeTo: .body) private var cardWidth: CGFloat = 140
+    let day: WeatherDay
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(dateLabel).font(.subheadline.weight(.semibold))
+            Image(systemName: day.symbol ?? "cloud")
+                .symbolRenderingMode(.multicolor)
+                .font(.title2)
+                .accessibilityHidden(true)
+            Text(day.condition).font(.caption)
+            Text("High \(temperature(day.high)) · Low \(temperature(day.low))").font(.caption.weight(.semibold))
+            Text("Precipitation \(day.rain.formatted(.number.precision(.fractionLength(0))))%").font(.caption)
+            Text("Wind \(USUnits.milesPerHour(day.wind).formatted(.number.precision(.fractionLength(0)))) mph").font(.caption)
+        }
+        .foregroundStyle(PackingPalette.ink)
+        .padding(11)
+        .frame(width: cardWidth, alignment: .topLeading)
+        .background(PackingPalette.lime, in: RoundedRectangle(cornerRadius: 13))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var dateLabel: String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.date(from: day.date)?.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) ?? day.date
+    }
+
+    private func temperature(_ celsius: Double) -> String {
+        "\(USUnits.fahrenheit(celsius).formatted(.number.precision(.fractionLength(0))))°F"
+    }
 }
 
 struct SharedFile: Identifiable {

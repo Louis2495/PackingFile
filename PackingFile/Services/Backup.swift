@@ -31,7 +31,7 @@ enum Backup {
         let trips = next.trips
         guard unique(trips.map(\.id)),
               unique(trips.flatMap { $0.items.map(\.id) }), unique(trips.flatMap { $0.documents.map(\.id) }),
-              unique(trips.flatMap { $0.reminders.map(\.id) }), unique(trips.flatMap { $0.bags.map(\.id) }),
+              unique(trips.flatMap { $0.reminders.map(\.id) } + next.personalReminders.map(\.id)), unique(trips.flatMap { $0.bags.map(\.id) }),
               trips.allSatisfy({ trip in
                   trip.departure <= trip.returning && (1...100).contains(trip.party)
                       && trip.items.allSatisfy { $0.quantity > 0 && $0.packed >= 0 && $0.packed <= $0.quantity }
@@ -53,7 +53,7 @@ enum Backup {
             }
             let old = store.library
             guard store.replace(next) else { throw CocoaError(.fileWriteUnknown) }
-            ReminderService.cancel(old.trips.flatMap { $0.reminders.map(\.id) })
+            ReminderService.cancel(old.trips.flatMap { $0.reminders.map(\.id) } + old.personalReminders.map(\.id))
             for trip in old.trips {
                 for name in trip.documents.map(\.filename) + [trip.photo].compactMap({ $0 }) { try? LocalFiles.remove(name) }
             }
@@ -64,6 +64,10 @@ enum Backup {
                         do { try await ReminderService.schedule(reminder, trip: trip.name) }
                         catch { failed = true }
                     }
+                }
+                for reminder in next.personalReminders where reminder.repeatDaily || reminder.date > Date() {
+                    do { try await ReminderService.schedule(reminder) }
+                    catch { failed = true }
                 }
                 if failed { store.error = "Backup restored. Some notification alerts could not be scheduled." }
             }

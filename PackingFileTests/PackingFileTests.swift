@@ -120,10 +120,14 @@ final class PackingFileTests: XCTestCase {
             let store = TripStore(url: url)
             XCTAssertTrue(store.save(trip), store.error ?? "")
             XCTAssertTrue(store.save(Trip(name: "Second trip", city: "Ottawa")), store.error ?? "")
+            var next = store.library
+            next.personalReminders = [Reminder(title: "Charge phone")]
+            XCTAssertTrue(store.replace(next), store.error ?? "")
             XCTAssertTrue(store.change(trip.id) { $0.city = "Victoria"; $0.items[0].packed = 2 })
         }
         let loaded = TripStore(url: url)
         XCTAssertEqual(loaded.library.trips.count, 2, loaded.error ?? "")
+        XCTAssertEqual(loaded.library.personalReminders.first?.title, "Charge phone")
         XCTAssertEqual(loaded.library.trips.first?.city, "Victoria")
         XCTAssertEqual(loaded.library.trips.first?.items.first?.actualPrice, 15)
         XCTAssertEqual(loaded.library.trips.first?.items.first?.bag, trip.bags[0].id)

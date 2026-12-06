@@ -28,7 +28,6 @@ struct RootView: View {
                 TripIndex(create: { creating = true })
                     .navigationDestination(for: UUID.self) { TripDetail(id: $0, initial: .packing) }
             }.tabItem { Label("Trips", systemImage: "suitcase.rolling") }.tag(1)
-            NavigationStack { ProfileView() }.tabItem { Label("Profile", systemImage: "person.crop.circle") }.tag(2)
         }
         .sheet(isPresented: $creating) {
             TripEditor(trip: Trip(transport: "Unspecified", accommodation: "Unspecified"), creating: true) { trip in
@@ -90,8 +89,12 @@ struct HomeView: View {
         .background(PackingPalette.paper)
         .navigationTitle("PackingFile")
         .toolbar {
+            ToolbarItem(placement: .navigationBarLeading) {
+                NavigationLink(destination: PrivacyView()) {
+                    Image(systemName: "hand.raised").accessibilityLabel("Privacy & Data")
+                }
+            }
             ToolbarItemGroup(placement: .navigationBarTrailing) {
-                NavigationLink(destination: GlobalSearch()) { Image(systemName: "magnifyingglass").accessibilityLabel("Search PackingFile") }
                 if !planned.isEmpty {
                     Button(action: create) { Image(systemName: "plus").accessibilityLabel("New trip") }
                 }
@@ -191,7 +194,6 @@ struct TripIndex: View {
     @EnvironmentObject private var store: TripStore
     @State private var term = ""
     @State private var history = false
-    @State private var type: TripType?
     var create: () -> Void
 
     var body: some View {
@@ -199,7 +201,6 @@ struct TripIndex: View {
         let shown = store.library.trips.filter { trip in
             (history ? trip.returning < today : trip.returning >= today)
             && (term.trimmed.isEmpty || (trip.name + " " + trip.destination).localizedCaseInsensitiveContains(term))
-            && (type.map { trip.tags.contains($0) } ?? true)
         }.sorted { history ? $0.departure > $1.departure : $0.departure < $1.departure }
         List {
             Picker("Trips", selection: $history) { Text("Current").tag(false); Text("History").tag(true) }
@@ -215,13 +216,7 @@ struct TripIndex: View {
         .navigationTitle("Trips")
         .searchable(text: $term, prompt: "Trip or destination")
         .toolbar {
-            ToolbarItemGroup(placement: .navigationBarTrailing) {
-                Menu {
-                    Picker("Trip type", selection: $type) {
-                        Text("All types").tag(nil as TripType?)
-                        ForEach(TripType.allCases) { Text($0.rawValue).tag(Optional($0)) }
-                    }
-                } label: { Image(systemName: "line.3.horizontal.decrease.circle").accessibilityLabel("Filter trip type") }
+            ToolbarItem(placement: .navigationBarTrailing) {
                 Button(action: create) { Image(systemName: "plus").accessibilityLabel("Create trip") }
             }
         }
@@ -267,13 +262,24 @@ struct TripEditor: View {
         }
     }
 
-    private var valid: Bool { !trip.name.trimmed.isEmpty && !trip.city.trimmed.isEmpty && trip.returning >= trip.departure }
+    private var valid: Bool {
+        !trip.name.trimmed.isEmpty && !trip.city.trimmed.isEmpty
+            && (!creating || trip.supportedDestination != nil) && trip.returning >= trip.departure
+    }
     private var basics: some View {
         Group {
             Section("Destination") {
                 TextField("Trip name", text: $trip.name)
-                TextField("Destination city", text: $trip.city)
-                TextField("Destination country", text: $trip.country)
+                NavigationLink {
+                    DestinationPicker { destination in
+                        trip.city = destination.city
+                        trip.country = destination.country
+                    }
+                } label: {
+                    LabeledContent("Destination", value: trip.destination.isEmpty ? "Choose" : trip.destination)
+                }
+                Text("Forecasts load automatically for the destination you choose.")
+                    .font(.footnote).foregroundStyle(.secondary)
 
             }
             Section("Dates and travelers") {
@@ -350,11 +356,7 @@ struct TripEditor: View {
                 Toggle("Laundry available", isOn: $trip.laundry)
                 Picker("Expected weather", selection: $trip.manualWeather) {
                     ForEach(["Automatic", "Mild", "Rainy", "Cold or snow", "Hot and sunny"], id: \.self) { choice in
-                        #if DEBUG
                         Text(choice).tag(choice)
-                        #else
-                        Text(choice == "Automatic" ? "Unspecified" : choice).tag(choice)
-                        #endif
                     }
                 }
                 TextField("Special items, separated by commas", text: $trip.specialItems, axis: .vertical)
@@ -386,5 +388,31 @@ struct TagPicker: View {
                 if enabled { values.insert(type) } else { values.remove(type) }
             }))
         }.navigationTitle(title)
+    }
+}
+
+
+struct DestinationPicker: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var search = ""
+    var select: (Destination) -> Void
+
+    var body: some View {
+        List {
+            ForEach(Destination.supported.filter { search.trimmed.isEmpty || $0.id.localizedCaseInsensitiveContains(search.trimmed) }
+                .sorted { $0.city.localizedStandardCompare($1.city) == .orderedAscending }) { destination in
+                Button {
+                    select(destination)
+                    dismiss()
+                } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(destination.city).foregroundStyle(.primary)
+                        Text(destination.country).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .navigationTitle("Choose destination")
+        .searchable(text: $search, prompt: "City or country")
     }
 }

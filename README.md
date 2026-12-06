@@ -1,6 +1,6 @@
 # PackingFile
 
-PackingFile is an offline-first iOS travel organizer. Create a trip, pick applicable activities, and get a packing list that adapts to the number of travelers, trip length, laundry, accommodation, transport, weather and your packing profile.
+PackingFile is an offline-first iOS travel organizer. Create a trip, pick applicable activities, and get a packing list that adapts to the number of travelers, trip length, laundry, accommodation, transport, and expected weather.
 
 ## Run in Xcode
 
@@ -14,19 +14,18 @@ Use **Home → Plan a trip** to generate your first list. Try beach and ski trip
 
 ## Permissions and weather
 
-- The App Store Release configuration uses manual weather conditions and leaves location access out of the app. Debug builds retain optional Open-Meteo forecasts for eligible development use. A Debug lookup asks before sending a city search or approximate coordinates. Review [Open-Meteo’s terms](https://open-meteo.com/en/terms) before distributing any build with network forecasts.
+- Select a supported destination when planning a trip. Its daily forecast loads automatically in **Overview** and displays U.S. units. Dates outside Apple Weather’s forecast window use manual expected conditions when provided.
+- Enable WeatherKit for your explicit App ID in the Apple Developer portal and sign the app with that team. WeatherKit uses the selected destination’s coordinates and requires neither an API key nor device location permission. Live forecasts require a signed, provisioned device build and a network connection.
 - Document photography asks for camera permission on an available device. Files and photo imports use the system pickers. Reminders request permission when scheduled and remain visible in the timeline if alerts are denied.
 
-## Backups and exports
+## Exports
 
-Use **Profile → Export full backup** and save the ZIP somewhere you control. The archive contains a versioned JSON manifest and the original saved attachments. Backups are unencrypted. Restoring replaces the current library after validation. The app imports its own uncompressed ZIP format, with a 256 MiB archive limit. File imports are limited to 50 MiB per attachment. Documents are optional. Keep a separate copy of important files.
-
-The trip menu exports trip metadata as JSON and the packing list as PDF or CSV. Export individual originals from the document list. A full backup includes attachments.
+The trip menu exports trip metadata as JSON and packing lists as PDF or CSV. Export individual originals from the document list. Imports are limited to 50 MiB per attachment.
 
 ## Current scope
 
-- Debug forecasts cover dates available from Open-Meteo and check for significant changes on explicit refresh. Seasonal estimates, humidity-based recommendations, multi-stop forecasts, WeatherKit, and background refresh are future work.
-- Personalization uses editable saved preferences and explicit suggestions based on packing history. Automatic learning for removals and quantity changes and a global date-range filter are future work.
+- Forecasts cover the primary destination and dates supported by Apple Weather. Seasonal estimates, multi-stop forecasts, and background refresh are outside this release.
+
 - Reminders support one-time and daily schedules. Luggage is configured per trip. Reusable bag profiles and richer recurrence are future work.
 - Document photography preserves an image. Multi-page scanning and OCR are future work. iCloud sync is outside this release.
 
