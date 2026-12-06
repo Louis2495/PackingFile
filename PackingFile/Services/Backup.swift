@@ -57,7 +57,20 @@ enum Backup {
             for trip in old.trips {
                 for name in trip.documents.map(\.filename) + [trip.photo].compactMap({ $0 }) { try? LocalFiles.remove(name) }
             }
-            store.refreshReminderNotifications()
+            Task {
+                var failed = false
+                for trip in next.trips {
+                    for reminder in trip.reminders where reminder.repeatDaily || reminder.date > Date() {
+                        do { try await ReminderService.schedule(reminder, trip: trip.name) }
+                        catch { failed = true }
+                    }
+                }
+                for reminder in next.personalReminders where reminder.repeatDaily || reminder.date > Date() {
+                    do { try await ReminderService.schedule(reminder) }
+                    catch { failed = true }
+                }
+                if failed { store.error = "Backup restored. Some notification alerts could not be scheduled." }
+            }
         } catch {
             for name in allocated { try? LocalFiles.remove(name) }
             throw error
