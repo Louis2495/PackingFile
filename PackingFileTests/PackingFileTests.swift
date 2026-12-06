@@ -36,14 +36,13 @@ final class PackingFileTests: XCTestCase {
         XCTAssertFalse(summerNames.contains("Snowboard"))
     }
 
-    func testOverlappingProfileAndTemplate() {
+    func testOverlappingProfileItems() {
         let trip = sample()
-        let profile = Profile(essentials: "phone charger, toothbrush")
-        let template = Template(name: "Extras", items: [PackingItem(name: "PHONE CHARGER", quantity: 3)])
-        let items = Recommendations.generate(for: trip, profile: profile, template: template)
+        let profile = Profile(essentials: "phone charger, toothbrush", forgotten: "PHONE CHARGER")
+        let items = Recommendations.generate(for: trip, profile: profile)
         let matches = items.filter { $0.key == "phone charger" }
         XCTAssertEqual(matches.count, 1)
-        XCTAssertEqual(matches.first?.quantity, 3)
+        XCTAssertEqual(matches.first?.quantity, 1)
         XCTAssertEqual(matches.first?.essential, true)
     }
 
@@ -57,16 +56,10 @@ final class PackingFileTests: XCTestCase {
         XCTAssertFalse(Recommendations.generate(for: trip, profile: Profile()).contains { $0.name == "Rain jacket" })
     }
 
-    func testDuplicateAndProgress() {
+    func testPackingProgress() {
         var trip = sample()
         trip.items = [PackingItem(name: "Camera", quantity: 2, packed: 2, purchase: true, purchased: true), PackingItem(name: "Books", quantity: 2, packed: 1)]
         XCTAssertEqual(trip.progress, 0.5)
-        let copy = trip.duplicated()
-        XCTAssertNotEqual(copy.id, trip.id)
-        XCTAssertEqual(copy.items.map(\.name), trip.items.map(\.name))
-        XCTAssertEqual(copy.progress, 0)
-        XCTAssertFalse(copy.items[0].purchased)
-        XCTAssertNotEqual(copy.items[0].id, trip.items[0].id)
     }
 
     func testArchiveRoundTripAndCorruption() throws {
@@ -82,7 +75,7 @@ final class PackingFileTests: XCTestCase {
         let item = PackingItem(name: "Camera", unitWeight: 0.45359237)
         var trip = sample()
         trip.items = [item]
-        trip.removed = [item.reset()]
+        trip.removed = [PackingItem(name: "Tripod", unitWeight: item.unitWeight)]
         var bag = Bag(name: "Carry-on", capacity: 32.774128, limit: 9.0718474)
         XCTAssertEqual(bag.capacityCubicInches, 2_000, accuracy: 0.000_001)
         XCTAssertEqual(bag.limitPounds, 20, accuracy: 0.000_001)
@@ -126,7 +119,7 @@ final class PackingFileTests: XCTestCase {
         do {
             let store = TripStore(url: url)
             XCTAssertTrue(store.save(trip), store.error ?? "")
-            XCTAssertTrue(store.save(trip.duplicated()), store.error ?? "")
+            XCTAssertTrue(store.save(Trip(name: "Second trip", city: "Ottawa")), store.error ?? "")
             XCTAssertTrue(store.change(trip.id) { $0.city = "Victoria"; $0.items[0].packed = 2 })
         }
         let loaded = TripStore(url: url)
@@ -139,7 +132,7 @@ final class PackingFileTests: XCTestCase {
     }
 
     @MainActor
-    func testBackupRestoresDocumentBytesAndLibrary() throws {
+    func testBackupRestoresDocumentBytesWithLegacyTemplates() throws {
         let store = TripStore(memory: true)
         var trip = sample()
         let bytes = Data([12, 34, 56])
@@ -149,6 +142,16 @@ final class PackingFileTests: XCTestCase {
         XCTAssertTrue(store.save(trip), store.error ?? "")
         let backup = try Backup.export(store.library)
         defer { try? FileManager.default.removeItem(at: backup.deletingLastPathComponent()) }
+        var entries = try StoredZIP.decode(Data(contentsOf: backup))
+        let json = try XCTUnwrap(entries["library.json"])
+        var manifest = try XCTUnwrap(JSONSerialization.jsonObject(with: json) as? [String: Any])
+        var library = try XCTUnwrap(manifest["library"] as? [String: Any])
+        XCTAssertNil(library["templates"])
+        library["templates"] = [["name": "Legacy template", "items": []]]
+        manifest["library"] = library
+        entries["library.json"] = try JSONSerialization.data(withJSONObject: manifest)
+        try StoredZIP.encode(entries).write(to: backup, options: .atomic)
+
         try Backup.restore(backup, into: store)
         let restored = try XCTUnwrap(store.library.trips.first?.documents.first)
         defer { try? LocalFiles.remove(restored.filename) }

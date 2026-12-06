@@ -93,7 +93,7 @@ For the age-rating form, choose **No** for parental controls, age assurance, unr
 > - Check off items, adjust quantities and see what’s left to pack.
 > - Assign items to bags and estimate packed weight.
 > - Organize shopping, travel documents and local reminders.
-> - Reuse templates and export packing lists or full backups.
+> - Export packing lists or full backups.
 >
 > Your trips and checklists work offline. No account required.
 

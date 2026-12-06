@@ -10,7 +10,7 @@ PackingFile is an offline-first iOS travel organizer. Create a trip, pick applic
 
 The project targets iOS 16 and uses Swift 5.7-compatible syntax and APIs intended for Xcode 14.2. It has no third-party build dependencies. For installation on a device, select a signing team and use a unique bundle identifier as needed.
 
-Use **Home → Plan a trip** to generate your first list. Try beach and ski trips with the same dates to see the difference. Edit an item to adjust quantities, assign a bag, or flag it for purchase. Use the trip’s overflow menu to export the list or save it as a template.
+Use **Home → Plan a trip** to generate your first list. Try beach and ski trips with the same dates to see the difference. Edit an item to adjust quantities, assign a bag, or flag it for purchase. Use the trip’s overflow menu to export the list.
 
 ## Permissions and weather
 
@@ -26,7 +26,7 @@ The trip menu exports trip metadata as JSON and the packing list as PDF or CSV. 
 ## Current scope
 
 - Debug forecasts cover dates available from Open-Meteo and check for significant changes on explicit refresh. Seasonal estimates, humidity-based recommendations, multi-stop forecasts, WeatherKit, and background refresh are future work.
-- Personalization uses editable saved preferences and explicit suggestions based on packing history. Automatic learning for removals and quantity changes, template usage analytics, and a global date-range filter are future work.
+- Personalization uses editable saved preferences and explicit suggestions based on packing history. Automatic learning for removals and quantity changes and a global date-range filter are future work.
 - Reminders support one-time and daily schedules. Luggage is configured per trip. Reusable bag profiles and richer recurrence are future work.
 - Document photography preserves an image. Multi-page scanning and OCR are future work. iCloud sync is outside this release.
 

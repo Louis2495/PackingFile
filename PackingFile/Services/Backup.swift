@@ -29,7 +29,7 @@ enum Backup {
         var next = manifest.library
         var allocated: [String] = []
         let trips = next.trips
-        guard unique(trips.map(\.id)), unique(next.templates.map(\.id)),
+        guard unique(trips.map(\.id)),
               unique(trips.flatMap { $0.items.map(\.id) }), unique(trips.flatMap { $0.documents.map(\.id) }),
               unique(trips.flatMap { $0.reminders.map(\.id) }), unique(trips.flatMap { $0.bags.map(\.id) }),
               trips.allSatisfy({ trip in

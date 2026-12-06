@@ -12,7 +12,6 @@ struct ProfileView: View {
         List {
             Section("Preferences") {
                 NavigationLink("Personal packing profile") { ProfileEditor(profile: store.library.profile) }
-                NavigationLink("Packing templates") { TemplateIndex() }
                 NavigationLink("Compare trips") { CompareTrips() }
                 NavigationLink("Travel insights") { InsightsView() }
             }
@@ -31,7 +30,7 @@ struct ProfileView: View {
         .sheet(item: $share) { ShareSheet(url: $0.url) }
         .confirmationDialog("Replace your current library?", isPresented: $confirming, titleVisibility: .visible) {
             Button("Choose backup", role: .destructive) { importing = true }
-        } message: { Text("Restoring replaces all local trips, templates, preferences and attachments. Export your current library first if you want to keep it.") }
+        } message: { Text("Restoring replaces all local trips, preferences and attachments. Export your current library first if you want to keep it.") }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.zip]) { result in
             do { try Backup.restore(result.get(), into: store) }
             catch { store.error = "Restore failed. \(error.localizedDescription)" }
@@ -100,130 +99,6 @@ struct ProfileEditor: View {
     }
 }
 
-struct TemplateIndex: View {
-    @EnvironmentObject private var store: TripStore
-    @State private var editing: Template?
-
-    static let builtIn: [Template] = [
-        Template(name: "Weekend trip", types: [.weekend], items: [PackingItem(name: "Small overnight bag")]),
-        Template(name: "One-week vacation", types: [.vacation], items: [PackingItem(name: "Travel journal")]),
-        Template(name: "Two-week vacation", types: [.vacation], items: [PackingItem(name: "Laundry bag"), PackingItem(name: "Travel detergent")]),
-        Template(name: "Business trip", types: [.business]), Template(name: "Beach vacation", types: [.beach]),
-        Template(name: "Camping trip", types: [.camping]), Template(name: "International vacation", types: [.international, .vacation]),
-        Template(name: "Ski trip", types: [.skiing]), Template(name: "Road trip", types: [.road]),
-        Template(name: "Cruise", types: [.cruise]), Template(name: "Wedding weekend", types: [.wedding, .weekend])
-    ]
-
-    var body: some View {
-        List {
-            Section("My templates") {
-                Button("Create template") { editing = Template(name: "") }
-                ForEach(store.library.templates) { template in
-                    Button(template.name) { editing = template }
-                        .swipeActions {
-                            Button("Delete", role: .destructive) {
-                                var next = store.library
-                                next.templates.removeAll { $0.id == template.id }
-                                store.replace(next)
-                            }
-                        }
-                }
-            }
-            Section("Starter templates") {
-                ForEach(Self.builtIn) { template in
-                    NavigationLink(destination: TemplateDetails(template: template)) { Text(template.name) }
-                }
-            }
-        }
-        .navigationTitle("Templates")
-        .sheet(item: $editing) { value in TemplateEditor(template: value) }
-    }
-}
-
-struct TemplateDetails: View {
-    @EnvironmentObject private var store: TripStore
-    @State private var target: UUID?
-    @State private var copied = false
-    let template: Template
-    var body: some View {
-        List {
-            Text(template.types.map(\.rawValue).sorted().joined(separator: ", "))
-            ForEach(template.items) { Text($0.name) }
-            Section {
-                Picker("Apply to trip", selection: $target) {
-                    Text("Choose a trip").tag(nil as UUID?)
-                    ForEach(store.library.trips) { Text($0.name).tag(Optional($0.id)) }
-                }
-                Button("Add recommendations") {
-                    if let target = target { store.mergeRecommendations(target, template: template) }
-                }.disabled(target == nil)
-                Button(copied ? "Saved to My templates" : "Copy to My templates") {
-                    var next = store.library
-                    next.templates.append(Template(name: template.name, types: template.types, items: template.items.map { $0.reset() }))
-                    copied = store.replace(next)
-                }.disabled(copied)
-            }
-        }.navigationTitle(template.name)
-    }
-}
-
-struct TemplateEditor: View {
-    @EnvironmentObject private var store: TripStore
-    @Environment(\.dismiss) private var dismiss
-    @State var template: Template
-    @State private var item: PackingItem?
-    @State private var target: UUID?
-    var body: some View {
-        NavigationStack {
-            Form {
-                TextField("Template name", text: $template.name)
-                NavigationLink("Trip types") { TagPicker(values: $template.types, all: TripType.allCases) }
-                Section("Items") {
-                    ForEach(template.items) { value in
-                        Button("\(value.quantity) × \(value.name)") { item = value }
-                    }.onDelete { template.items.remove(atOffsets: $0) }
-                    Button("Add item") { item = PackingItem(name: "") }
-                }
-                Section("Use a saved template") {
-                    Picker("Trip", selection: $target) {
-                        Text("Choose a trip").tag(nil as UUID?)
-                        ForEach(store.library.trips) { Text($0.name).tag(Optional($0.id)) }
-                    }
-                    Button("Apply saved version") {
-                        if let target = target, let saved = store.library.templates.first(where: { $0.id == template.id }) {
-                            store.mergeRecommendations(target, template: saved)
-                        }
-                    }.disabled(target == nil || !store.library.templates.contains { $0.id == template.id })
-                }
-            }
-            .navigationTitle("Template")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        template.name = template.name.trimmed
-                        var next = store.library
-                        if let index = next.templates.firstIndex(where: { $0.id == template.id }) { next.templates[index] = template }
-                        else { next.templates.append(template) }
-                        if store.replace(next) { dismiss() }
-                    }.disabled(template.name.trimmed.isEmpty)
-                }
-            }
-            .sheet(item: $item) { value in
-                ItemEditor(item: value, bags: [], categories: []) { edited in
-                    if template.items.contains(where: { $0.id != edited.id && $0.key == edited.key }) {
-                        store.error = "That item already exists in this template."
-                        return false
-                    }
-                    if let index = template.items.firstIndex(where: { $0.id == edited.id }) { template.items[index] = edited }
-                    else { template.items.append(edited) }
-                    return true
-                }
-            }
-        }
-    }
-}
-
 struct GlobalSearch: View {
     @EnvironmentObject private var store: TripStore
     @State private var term = ""
@@ -231,15 +106,10 @@ struct GlobalSearch: View {
     var body: some View {
         List {
             Picker("Results", selection: $scope) {
-                ForEach(["All", "Trips", "Packing", "Documents", "Shopping", "Reminders", "Templates"], id: \.self) { Text($0) }
+                ForEach(["All", "Trips", "Packing", "Documents", "Shopping", "Reminders"], id: \.self) { Text($0) }
             }
             if term.trimmed.isEmpty { Text("Enter a trip, destination, item or document.").foregroundStyle(.secondary) }
             else {
-                if scope == "All" || scope == "Templates" {
-                    ForEach((TemplateIndex.builtIn + store.library.templates).filter { match($0.name) }) { template in
-                        NavigationLink(destination: TemplateDetails(template: template)) { Label(template.name, systemImage: "square.on.square") }
-                    }
-                }
                 ForEach(store.library.trips) { trip in
                     if (scope == "All" || scope == "Trips") && match(trip.name + " " + trip.destination + " " + trip.stops) {
                         NavigationLink(destination: TripDetail(id: trip.id)) { TripRow(trip: trip) }

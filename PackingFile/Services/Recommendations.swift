@@ -7,14 +7,14 @@ struct PackingSuggestion: Identifiable {
 }
 
 enum Recommendations {
-    static func generate(for trip: Trip, profile: Profile, template: Template? = nil) -> [PackingItem] {
+    static func generate(for trip: Trip, profile: Profile) -> [PackingItem] {
         var items: [PackingItem] = []
         let people = max(1, min(100, trip.party))
         let days = min(trip.days, 366)
         let interval = trip.laundry ? min(days, max(1, profile.laundryInterval)) : days
         let extra = profile.extra ? 1 : 0
         let outfits = interval * min(5, max(1, profile.changes))
-        let tags = trip.tags.union(template?.types ?? [])
+        let tags = trip.tags
         func add(_ name: String, _ category: Int, _ quantity: Int = 1, essential: Bool = false, because: String = "") {
             let key = PackingItem.key(name)
             if let index = items.firstIndex(where: { $0.key == key }) {
@@ -139,14 +139,6 @@ enum Recommendations {
             group(profile.toiletries.itemNames, 2)
             group(profile.electronics.itemNames, 4)
             group(profile.medical.itemNames, 7)
-        }
-        for item in template?.items ?? [] {
-            add(item.name, Category.standard.firstIndex(of: item.category) ?? 12, item.quantity, essential: item.essential)
-            if let index = items.firstIndex(where: { $0.key == item.key }) {
-                if !item.notes.isEmpty { items[index].notes = item.notes }
-                items[index].unitWeight = item.unitWeight
-                items[index].category = item.category
-            }
         }
         return items.map { source in
             var item = source

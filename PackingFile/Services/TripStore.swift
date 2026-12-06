@@ -4,7 +4,6 @@ import SwiftUI
 
 struct Library: Codable {
     var trips: [Trip] = []
-    var templates: [Template] = []
     var profile = Profile()
 }
 
@@ -104,9 +103,8 @@ final class TripStore: ObservableObject {
             trip.reminders = try children("Reminder", Reminder.self, record)
             return trip
         }
-        let templates = try fetch("PackingTemplate").map { try decode(Template.self, $0) }
         let profile = try fetch("PersonalPackingProfile").first.map { try decode(Profile.self, $0) } ?? Profile()
-        return Library(trips: trips, templates: templates, profile: profile)
+        return Library(trips: trips, profile: profile)
     }
 
     @discardableResult
@@ -116,7 +114,9 @@ final class TripStore: ObservableObject {
             return false
         }
         do {
-            let existing = try Dictionary(uniqueKeysWithValues: container.managedObjectModel.entities.compactMap(\.name).map { name in
+            // Retain the old entity in the model for store compatibility. Leave its existing records alone.
+            let names = container.managedObjectModel.entities.compactMap(\.name).filter { $0 != "PackingTemplate" }
+            let existing = try Dictionary(uniqueKeysWithValues: names.map { name in
                 (name, try Dictionary(uniqueKeysWithValues: fetch(name).compactMap { record in
                     (record.value(forKey: "id") as? UUID).map { ($0, record) }
                 }))
@@ -139,7 +139,6 @@ final class TripStore: ObservableObject {
                 for (i, reminder) in trip.reminders.enumerated() { _ = try put("Reminder", reminder, id: reminder.id, index: i, parent: parent) }
                 for (i, document) in trip.documents.enumerated() { _ = try put("TravelDocument", document, id: document.id, index: i, parent: parent) }
             }
-            for (index, template) in next.templates.enumerated() { _ = try put("PackingTemplate", template, id: template.id, index: index) }
             _ = try put("PersonalPackingProfile", next.profile, id: Self.profileID)
             for records in pending.values { for object in records.values { context.delete(object) } }
             try context.save()
@@ -177,12 +176,11 @@ final class TripStore: ObservableObject {
         }
     }
 
-    func mergeRecommendations(_ id: UUID, template: Template? = nil) {
+    func mergeRecommendations(_ id: UUID) {
         let profile = library.profile
         change(id) { trip in
             let existing = Set((trip.items + trip.removed).map(\.key))
-            if let template = template { trip.types.formUnion(template.types) }
-            trip.items += Recommendations.generate(for: trip, profile: profile, template: template).filter { !existing.contains($0.key) }
+            trip.items += Recommendations.generate(for: trip, profile: profile).filter { !existing.contains($0.key) }
         }
     }
 }

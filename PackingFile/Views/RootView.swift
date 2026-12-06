@@ -31,7 +31,7 @@ struct RootView: View {
             NavigationStack { ProfileView() }.tabItem { Label("Profile", systemImage: "person.crop.circle") }.tag(2)
         }
         .sheet(isPresented: $creating) {
-            TripEditor(trip: Trip(transport: "Unspecified", accommodation: "Unspecified"), creating: true, templates: store.library.templates) { trip in
+            TripEditor(trip: Trip(transport: "Unspecified", accommodation: "Unspecified"), creating: true) { trip in
                 guard store.save(trip) else { return false }
                 tripsPath = [trip.id]
                 tab = 1
@@ -233,9 +233,7 @@ struct TripEditor: View {
     @EnvironmentObject private var store: TripStore
     @State var trip: Trip
     @State private var page = 0
-    @State private var templateID: UUID?
     var creating: Bool
-    var templates: [Template]
     var save: (Trip) -> Bool
 
     var body: some View {
@@ -359,15 +357,7 @@ struct TripEditor: View {
                         #endif
                     }
                 }
-                DisclosureGroup("More packing options") {
-                    TextField("Special items, separated by commas", text: $trip.specialItems, axis: .vertical)
-                    if creating {
-                        Picker("Template", selection: $templateID) {
-                            Text("None").tag(nil as UUID?)
-                            ForEach(TemplateIndex.builtIn + templates) { Text($0.name).tag(Optional($0.id)) }
-                        }
-                    }
-                }
+                TextField("Special items, separated by commas", text: $trip.specialItems, axis: .vertical)
             }
         }
     }
@@ -377,9 +367,7 @@ struct TripEditor: View {
         trip.city = trip.city.trimmed
         trip.country = trip.country.trimmed
         if creating {
-            let template = (TemplateIndex.builtIn + templates).first { $0.id == templateID }
-            if let template = template { trip.types.formUnion(template.types) }
-            trip.items = Recommendations.generate(for: trip, profile: store.library.profile, template: template)
+            trip.items = Recommendations.generate(for: trip, profile: store.library.profile)
             if trip.transport == "Airplane" && trip.carryOnOnly { trip.bags.append(Bag(name: "Carry-on")) }
             if trip.transport == "Airplane" && !trip.carryOnOnly && trip.checkedBag { trip.bags.append(Bag(name: "Checked suitcase")) }
             if trip.transport == "Airplane" && trip.personalItem { trip.bags.append(Bag(name: "Personal item")) }

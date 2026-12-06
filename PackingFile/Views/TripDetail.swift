@@ -13,8 +13,6 @@ struct TripDetail: View {
     @State private var confirmDelete = false
     @State private var photo: PhotosPickerItem?
     @State private var share: SharedFile?
-    @State private var templateName = ""
-    @State private var makingTemplate = false
     let id: UUID
 
     init(id: UUID, initial: TripSection = .overview) {
@@ -48,8 +46,6 @@ struct TripDetail: View {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Menu {
                         Button { editing = true } label: { Label("Edit trip", systemImage: "pencil") }
-                        Button { store.save(trip.duplicated()) } label: { Label("Duplicate trip", systemImage: "plus.square.on.square") }
-                        Button { templateName = trip.name; makingTemplate = true } label: { Label("Save as template", systemImage: "square.on.square") }
                         Menu("Export") {
                             Button("Packing list PDF") { export { try LocalFiles.pdf(trip) } }
                             Button("Packing list CSV") { export { try LocalFiles.csv(trip) } }
@@ -60,7 +56,7 @@ struct TripDetail: View {
                 }
             }
             .sheet(isPresented: $editing) {
-                TripEditor(trip: trip, creating: false, templates: []) { updated in
+                TripEditor(trip: trip, creating: false) { updated in
                     store.change(id) { current in
                         var next = updated
                         next.items = current.items; next.removed = current.removed; next.bags = current.bags
@@ -75,17 +71,6 @@ struct TripDetail: View {
             .sheet(item: $share) { ShareSheet(url: $0.url) }
             .confirmationDialog("Delete this trip and its local files?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete trip", role: .destructive) { store.delete(trip); if !store.library.trips.contains(where: { $0.id == id }) { dismiss() } }
-            }
-            .alert("Save packing template", isPresented: $makingTemplate) {
-                TextField("Template name", text: $templateName)
-                Button("Save") {
-                    if !templateName.trimmed.isEmpty {
-                        var next = store.library
-                        next.templates.append(Template(name: templateName.trimmed, types: trip.tags, items: trip.items.map { $0.reset() }))
-                        store.replace(next)
-                    }
-                }
-                Button("Cancel", role: .cancel) {}
             }
             .onChange(of: photo) { selection in
                 guard let selection = selection else { return }

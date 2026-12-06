@@ -54,16 +54,6 @@ struct PackingItem: Codable, Identifiable, Equatable {
         name.trimmingCharacters(in: .whitespacesAndNewlines)
             .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
     }
-
-    func reset() -> Self {
-        var item = self
-        item.id = UUID()
-        item.packed = 0
-        item.purchased = false
-        item.actualPrice = 0
-        item.bag = nil
-        return item
-    }
 }
 
 struct WeatherDay: Codable, Identifiable, Equatable {
@@ -120,13 +110,6 @@ struct TravelDocument: Codable, Identifiable {
     var date = Date()
     var filename: String
     var originalName: String
-}
-
-struct Template: Codable, Identifiable {
-    var id = UUID()
-    var name: String
-    var types: Set<TripType> = []
-    var items: [PackingItem] = []
 }
 
 struct Profile: Codable {
@@ -200,22 +183,6 @@ struct Trip: Codable, Identifiable {
     var international: Bool { internationalFlight || tags.contains(.international) }
     var complete: Int { items.filter(\.complete).count }
     var progress: Double { items.isEmpty ? 0 : Double(complete) / Double(items.count) }
-
-    func duplicated() -> Self {
-        var trip = self
-        trip.id = UUID()
-        trip.name += " (copy)"
-        trip.items = items.map { $0.reset() }
-        trip.bags = []
-        trip.documents = []
-        trip.reminders = []
-        trip.removed = []
-        trip.dismissed = []
-        trip.weather = []
-        trip.weatherPlace = nil
-        trip.photo = nil
-        return trip
-    }
 }
 
 extension String {
