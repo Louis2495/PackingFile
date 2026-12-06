@@ -2,7 +2,6 @@ import SwiftUI
 
 struct PackingList: View {
     @EnvironmentObject private var store: TripStore
-    @State private var search = ""
     @State private var filter = "All"
     @State private var category: String?
     @State private var editing: PackingItem?
@@ -11,8 +10,7 @@ struct PackingList: View {
     private var categories: [String] { Set(trip.items.map(\.category)).sorted() }
     private var visible: [PackingItem] {
         trip.items.filter { item in
-            (search.trimmed.isEmpty || (item.name + " " + item.notes).localizedCaseInsensitiveContains(search))
-            && (category == nil || item.category == category)
+            (category == nil || item.category == category)
             && (filter == "All" || (filter == "Packed" ? item.complete : !item.complete))
         }
     }
@@ -35,17 +33,6 @@ struct PackingList: View {
                     .buttonStyle(.borderless)
                     Spacer()
                     listOptions
-                }
-                TextField("Find an item", text: $search)
-                    .accessibilityLabel("Search packing items")
-                    .disabled(editMode == .active)
-            }
-            if visible.isEmpty {
-                Section {
-                    Text(emptyMessage).foregroundStyle(.secondary)
-                    if !trip.items.isEmpty && (filter != "All" || category != nil || !search.isEmpty) {
-                        Button("Show all items") { clearFilters() }
-                    }
                 }
             }
             ForEach(categories, id: \.self) { label in
@@ -126,7 +113,8 @@ struct PackingList: View {
             }.disabled(editMode == .active)
             Button("Add missing recommendations") { store.mergeRecommendations(trip.id) }
             Button(editMode == .active ? "Finish reordering" : "Reorder items") {
-                clearFilters()
+                filter = "All"
+                category = nil
                 editMode = editMode == .active ? .inactive : .active
             }
             Button("Mark visible items packed") { bulk(true) }.disabled(visible.isEmpty)
@@ -137,18 +125,6 @@ struct PackingList: View {
                 .labelStyle(.titleAndIcon)
                 .lineLimit(1)
         }
-    }
-
-    private var emptyMessage: String {
-        if trip.items.isEmpty { return "Add an item or generate recommendations to start packing." }
-        if filter == "Unpacked" && search.trimmed.isEmpty && category == nil { return "Everything is packed." }
-        return "No items match these filters."
-    }
-
-    private func clearFilters() {
-        filter = "All"
-        category = nil
-        search = ""
     }
 
     @ViewBuilder private var suggestions: some View {
