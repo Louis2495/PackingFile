@@ -15,6 +15,18 @@ enum Category {
     static let standard = ["Clothing", "Shoes", "Toiletries", "Personal care", "Electronics", "Chargers and accessories", "Travel documents", "Medication and health", "Accessories", "Food and snacks", "Outdoor equipment", "Activity equipment", "Miscellaneous"]
 }
 
+// Persist the original units so existing databases and backups keep their meaning.
+enum USUnits {
+    static let kilogramsPerPound = 0.45359237
+    static let litersPerCubicInch = 0.016387064
+
+    static func pounds(_ kilograms: Double) -> Double { kilograms / kilogramsPerPound }
+    static func cubicInches(_ liters: Double) -> Double { liters / litersPerCubicInch }
+    static func fahrenheit(_ celsius: Double) -> Double { celsius * 1.8 + 32 }
+    static func milesPerHour(_ kilometersPerHour: Double) -> Double { kilometersPerHour / 1.609344 }
+    static func inches(_ centimeters: Double) -> Double { centimeters / 2.54 }
+}
+
 struct PackingItem: Codable, Identifiable, Equatable {
     var id = UUID()
     var name: String
@@ -27,6 +39,10 @@ struct PackingItem: Codable, Identifiable, Equatable {
     var bag: UUID?
     var placement = "Unassigned"
     var unitWeight = 0.0
+    var unitWeightPounds: Double {
+        get { USUnits.pounds(unitWeight) }
+        set { unitWeight = newValue * USUnits.kilogramsPerPound }
+    }
     var purchase = false
     var purchased = false
     var estimatedPrice = 0.0
@@ -86,6 +102,14 @@ struct Bag: Codable, Identifiable {
     var capacity = 0.0
     var dimensions = ""
     var limit = 0.0
+    var capacityCubicInches: Double {
+        get { USUnits.cubicInches(capacity) }
+        set { capacity = newValue * USUnits.litersPerCubicInch }
+    }
+    var limitPounds: Double {
+        get { USUnits.pounds(limit) }
+        set { limit = newValue * USUnits.kilogramsPerPound }
+    }
 }
 
 struct TravelDocument: Codable, Identifiable {
@@ -209,5 +233,39 @@ enum TravelError: LocalizedError {
         case .permission: return "Allow notifications in Settings to receive alerts. Your reminder can still be saved."
         case .expiredReminder: return "Choose a reminder time in the future."
         }
+    }
+}
+
+// Trip JSON is a sharing format. The backup format separately encodes the stored values.
+struct TripExport: Encodable {
+    private enum CodingKeys: String, CodingKey { case measurementUnits }
+
+    let trip: Trip
+
+    func encode(to encoder: Encoder) throws {
+        var converted = trip
+        for index in converted.items.indices {
+            converted.items[index].unitWeight = trip.items[index].unitWeightPounds
+        }
+        for index in converted.removed.indices {
+            converted.removed[index].unitWeight = trip.removed[index].unitWeightPounds
+        }
+        for index in converted.bags.indices {
+            converted.bags[index].capacity = trip.bags[index].capacityCubicInches
+            converted.bags[index].limit = trip.bags[index].limitPounds
+        }
+        for index in converted.weather.indices {
+            let day = trip.weather[index]
+            converted.weather[index].high = USUnits.fahrenheit(day.high)
+            converted.weather[index].low = USUnits.fahrenheit(day.low)
+            converted.weather[index].wind = USUnits.milesPerHour(day.wind)
+            converted.weather[index].snow = USUnits.inches(day.snow)
+        }
+        try converted.encode(to: encoder)
+        var metadata = encoder.container(keyedBy: CodingKeys.self)
+        try metadata.encode([
+            "unitWeight": "lb", "limit": "lb", "capacity": "in³",
+            "high": "°F", "low": "°F", "wind": "mph", "snow": "in"
+        ], forKey: .measurementUnits)
     }
 }

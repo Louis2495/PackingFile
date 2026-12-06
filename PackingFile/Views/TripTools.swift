@@ -67,12 +67,12 @@ struct LuggageView: View {
                 let items = trip.items.filter { $0.bag == bag.id }
                 let weight = items.reduce(0) { $0 + ($1.unitWeight * Double($1.packed)) }
                 Section(bag.name) {
-                    LabeledContent("Estimated packed weight", value: "\(weight.formatted(.number.precision(.fractionLength(0...2)))) kg")
+                    LabeledContent("Estimated packed weight", value: "\(USUnits.pounds(weight).formatted(.number.precision(.fractionLength(0...2)))) lb")
                     if bag.limit > 0 {
-                        LabeledContent("Weight limit", value: "\(bag.limit.formatted()) kg")
+                        LabeledContent("Weight limit", value: "\(bag.limitPounds.formatted(.number.precision(.fractionLength(0...2)))) lb")
                         if weight > bag.limit { Label("Above weight limit", systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
                     }
-                    if bag.capacity > 0 { LabeledContent("Capacity", value: "\(bag.capacity.formatted()) L") }
+                    if bag.capacity > 0 { LabeledContent("Capacity", value: "\(bag.capacityCubicInches.formatted(.number.precision(.fractionLength(0...2)))) in³") }
                     if !bag.dimensions.isEmpty { LabeledContent("Dimensions", value: bag.dimensions) }
                     ForEach(items) { item in LabeledContent(item.name, value: "\(item.packed)/\(item.quantity) packed") }
                     Button("Edit bag") { editing = bag }
@@ -99,9 +99,9 @@ struct BagEditor: View {
         NavigationStack {
             Form {
                 TextField("Bag name", text: $bag.name)
-                TextField("Dimensions", text: $bag.dimensions)
-                NumberField("Capacity (L)", value: $bag.capacity)
-                NumberField("Weight limit (kg)", value: $bag.limit)
+                TextField("Dimensions", text: $bag.dimensions, prompt: Text("Length × width × height (in)"))
+                NumberField("Capacity (in³)", value: $bag.capacityCubicInches)
+                NumberField("Weight limit (lb)", value: $bag.limitPounds)
             }
             .navigationTitle("Bag")
             .toolbar {

@@ -78,6 +78,40 @@ final class PackingFileTests: XCTestCase {
         XCTAssertThrowsError(try StoredZIP.decode(Data(zip.dropLast())))
     }
 
+    func testUSMeasurementsPreserveStoredUnitsAndLabelTripExport() throws {
+        let item = PackingItem(name: "Camera", unitWeight: 0.45359237)
+        var trip = sample()
+        trip.items = [item]
+        trip.removed = [item.reset()]
+        var bag = Bag(name: "Carry-on", capacity: 32.774128, limit: 9.0718474)
+        XCTAssertEqual(bag.capacityCubicInches, 2_000, accuracy: 0.000_001)
+        XCTAssertEqual(bag.limitPounds, 20, accuracy: 0.000_001)
+        bag.limitPounds = 25
+        XCTAssertEqual(bag.limit, 11.33980925, accuracy: 0.000_001)
+        trip.bags = [bag]
+        trip.weather = [WeatherDay(date: "2027-01-01", high: 20, low: -5, rain: 80, snow: 5.08, wind: 32.18688, uv: 1, code: 61)]
+
+        let original = try JSONDecoder().decode(Trip.self, from: JSONEncoder().encode(trip))
+        XCTAssertEqual(original.items.first?.unitWeight, 0.45359237)
+        XCTAssertEqual(original.weather.first?.high, 20)
+        XCTAssertEqual(original.bags.first?.capacity, 32.774128)
+
+        let json = try JSONEncoder().encode(TripExport(trip: trip))
+        let export = try XCTUnwrap(JSONSerialization.jsonObject(with: json) as? [String: Any])
+        let units = try XCTUnwrap(export["measurementUnits"] as? [String: String])
+        XCTAssertEqual(units["high"], "°F")
+        XCTAssertEqual(units["capacity"], "in³")
+        XCTAssertEqual(units["wind"], "mph")
+        let exported = try JSONDecoder().decode(Trip.self, from: json)
+        XCTAssertEqual(try XCTUnwrap(exported.items.first?.unitWeight), 1, accuracy: 0.000_001)
+        XCTAssertEqual(try XCTUnwrap(exported.removed.first?.unitWeight), 1, accuracy: 0.000_001)
+        XCTAssertEqual(try XCTUnwrap(exported.bags.first?.capacity), 2_000, accuracy: 0.000_001)
+        XCTAssertEqual(try XCTUnwrap(exported.weather.first?.high), 68, accuracy: 0.000_001)
+        XCTAssertEqual(try XCTUnwrap(exported.weather.first?.low), 23, accuracy: 0.000_001)
+        XCTAssertEqual(try XCTUnwrap(exported.weather.first?.wind), 20, accuracy: 0.000_001)
+        XCTAssertEqual(try XCTUnwrap(exported.weather.first?.snow), 2, accuracy: 0.000_001)
+    }
+
     @MainActor
     func testPersistentStoreReopenWithMultipleTrips() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

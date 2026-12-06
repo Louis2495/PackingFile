@@ -328,7 +328,7 @@ struct TripEditor: View {
                 }
                 if ["Car", "Rental car", "Motorcycle"].contains(trip.transport) || trip.tags.contains(.road) {
                     TextField("Vehicle type", text: $trip.vehicle)
-                    TextField("Trunk space", text: $trip.trunk)
+                    TextField("Trunk space", text: $trip.trunk, prompt: Text("Capacity in cubic feet"))
                     Stepper("Driving duration: \(trip.drivingHours) hours", value: $trip.drivingHours, in: 0...100)
                     TextField("Road equipment", text: $trip.roadGear, axis: .vertical)
                 }

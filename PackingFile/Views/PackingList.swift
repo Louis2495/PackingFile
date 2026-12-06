@@ -267,7 +267,7 @@ struct ItemEditor: View {
                         Text("Unassigned").tag(nil as UUID?)
                         ForEach(bags) { Text($0.name).tag(Optional($0.id)) }
                     }
-                    NumberField("Unit weight (kg)", value: $item.unitWeight)
+                    NumberField("Unit weight (lb)", value: $item.unitWeightPounds)
                 }
                 Section("Shopping") {
                     Toggle("Add to shopping list", isOn: $item.purchase)

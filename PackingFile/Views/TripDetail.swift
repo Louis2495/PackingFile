@@ -53,7 +53,7 @@ struct TripDetail: View {
                         Menu("Export") {
                             Button("Packing list PDF") { export { try LocalFiles.pdf(trip) } }
                             Button("Packing list CSV") { export { try LocalFiles.csv(trip) } }
-                            Button("Trip JSON") { export { try LocalFiles.export(JSONEncoder().encode(trip), name: "Trip.json") } }
+                            Button("Trip JSON") { export { try LocalFiles.export(JSONEncoder().encode(TripExport(trip: trip)), name: "Trip.json") } }
                         }
                         Button("Delete trip", role: .destructive) { confirmDelete = true }
                     } label: { Image(systemName: "ellipsis.circle").accessibilityLabel("Trip actions") }
@@ -207,8 +207,8 @@ struct ForecastSection: View {
                 ForEach(trip.weather) { day in
                     VStack(alignment: .leading, spacing: 4) {
                         Text("\(day.date) · \(day.condition)").font(.headline)
-                        Text("\(Int(day.high))° / \(Int(day.low))° C · Rain \(Int(day.rain))%")
-                        Text("Wind \(Int(day.wind)) km/h · UV \(Int(day.uv))").foregroundStyle(.secondary)
+                        Text("\(USUnits.fahrenheit(day.high).formatted(.number.precision(.fractionLength(0))))° / \(USUnits.fahrenheit(day.low).formatted(.number.precision(.fractionLength(0))))°F · Rain \(Int(day.rain))%")
+                        Text("Wind \(USUnits.milesPerHour(day.wind).formatted(.number.precision(.fractionLength(0)))) mph · UV \(Int(day.uv))").foregroundStyle(.secondary)
                     }.font(.subheadline)
                 }
             }

@@ -327,7 +327,7 @@ struct InsightsView: View {
                 LabeledContent("Trips taken", value: String(completed.count))
                 LabeledContent("Travel days", value: String(completed.reduce(0) { $0 + $1.days }))
                 LabeledContent("Average packing completion", value: progress.formatted(.percent.precision(.fractionLength(0))))
-                if !weight.isEmpty { LabeledContent("Average recorded packed weight", value: "\((weight.reduce(0, +) / Double(weight.count)).formatted(.number.precision(.fractionLength(1)))) kg") }
+                if !weight.isEmpty { LabeledContent("Average recorded packed weight", value: "\(USUnits.pounds(weight.reduce(0, +) / Double(weight.count)).formatted(.number.precision(.fractionLength(1)))) lb") }
             }
             if !packed.isEmpty {
                 Section("Most frequently packed") {
