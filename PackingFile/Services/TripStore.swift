@@ -193,6 +193,7 @@ final class TripStore: ObservableObject {
     }
 
     func refreshReminderNotifications(requestPermission: Bool = false) {
+        guard ready else { return }
         let previous = notificationUpdate
         previous?.cancel()
         if !reminderAlertsEnabled { ReminderService.cancelAll() }
