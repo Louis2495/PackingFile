@@ -215,12 +215,7 @@ struct ForecastSection: View {
             if loading { ProgressView("Fetching weather…") }
             Button("Look up destination forecast") { consent = "Destination" }.disabled(loading)
             Button("Look up current location") { consent = "Current location" }.disabled(loading)
-            #else
-            Text("Choose the conditions you expect to add weather-specific items.").font(.footnote).foregroundStyle(.secondary)
             #endif
-            if !trip.weather.isEmpty || trip.manualWeather != "Automatic" {
-                Button("Add weather recommendations") { store.mergeRecommendations(trip.id) }
-            }
         }
         #if DEBUG
         .confirmationDialog("Send location to Open-Meteo?", isPresented: Binding(get: { consent != nil }, set: { if !$0 { consent = nil } }), titleVisibility: .visible) {
@@ -253,7 +248,7 @@ struct ForecastSection: View {
                     return abs(day.high - prior.high) >= 5 || abs(day.low - prior.low) >= 5 || abs(day.rain - prior.rain) >= 35
                 }
                 if store.change(trip.id, { $0.weather = forecast; $0.weatherPlace = place }), changed {
-                    status = "Forecast changed. Review weather recommendations."
+                    status = "Forecast changed. Review your packing list."
                     await ReminderService.weatherChanged(trip: current.name)
                 } else if forecast.isEmpty { status = "No forecast covers these dates. Set a manual weather override in Edit trip." }
             } catch { store.error = error.localizedDescription }
