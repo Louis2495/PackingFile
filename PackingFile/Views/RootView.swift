@@ -111,7 +111,7 @@ struct HomeView: View {
                     .frame(width: geometry.size.width, height: geometry.size.height)
                     .clipped()
             }
-            .aspectRatio(2.65, contentMode: .fit)
+            .aspectRatio(2.45, contentMode: .fit)
             .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 14) {
