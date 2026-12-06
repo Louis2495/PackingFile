@@ -103,49 +103,43 @@ struct HomeView: View {
     }
 
     private func hero(_ trip: Trip?) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            if let trip = trip {
-                Text(departureText(trip)).font(.subheadline.weight(.semibold)).foregroundStyle(PackingPalette.lime)
-            }
-            if let trip = trip {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(trip.name).font(.largeTitle.weight(.bold))
-                    if !trip.destination.isEmpty { Text(trip.destination).font(.headline) }
-                }
-                ProgressView(value: trip.progress).tint(PackingPalette.lime)
-                    .accessibilityLabel("Packing progress")
-                Text(trip.items.isEmpty ? "No items yet" : "\(trip.complete) of \(trip.items.count) packed")
-                    .font(.subheadline)
-                NavigationLink(destination: TripDetail(id: trip.id, initial: .packing)) {
-                    heroAction("Open packing list", icon: "arrow.right")
-                }.buttonStyle(.plain)
-            } else {
-                Text("Ready to go?").font(.largeTitle.weight(.bold))
-                Text("Add your trip to get a packing list based on your plans.")
-                    .foregroundStyle(.white.opacity(0.92))
-                Button(action: create) { heroAction("Plan a trip", icon: "plus") }.buttonStyle(.plain)
-            }
-        }
-        .foregroundStyle(.white)
-        .padding(24)
-        .frame(maxWidth: .infinity, minHeight: 244, alignment: .bottomLeading)
-        .background {
+        VStack(alignment: .leading, spacing: 0) {
             GeometryReader { geometry in
                 Image("HomeHero")
                     .resizable()
                     .scaledToFill()
-                    .frame(width: geometry.size.width, height: geometry.size.height, alignment: .trailing)
+                    .frame(width: geometry.size.width, height: geometry.size.height)
                     .clipped()
-                    .overlay {
-                        LinearGradient(
-                            colors: [PackingPalette.ink.opacity(0.92), .black.opacity(0.48), .black.opacity(0.33)],
-                            startPoint: .leading, endPoint: .trailing
-                        )
-                    }
-                    .accessibilityHidden(true)
             }
-            .background(PackingPalette.ink)
+            .aspectRatio(2.65, contentMode: .fit)
+            .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 14) {
+                if let trip = trip {
+                    Text(departureText(trip)).font(.subheadline.weight(.semibold)).foregroundStyle(PackingPalette.lime)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(trip.name).font(.largeTitle.weight(.bold))
+                        if !trip.destination.isEmpty { Text(trip.destination).font(.headline) }
+                    }
+                    ProgressView(value: trip.progress).tint(PackingPalette.lime)
+                        .accessibilityLabel("Packing progress")
+                    Text(trip.items.isEmpty ? "No items yet" : "\(trip.complete) of \(trip.items.count) packed")
+                        .font(.subheadline)
+                    NavigationLink(destination: TripDetail(id: trip.id, initial: .packing)) {
+                        heroAction("Open packing list", icon: "arrow.right")
+                    }.buttonStyle(.plain)
+                } else {
+                    Text("Ready to go?").font(.largeTitle.weight(.bold))
+                    Text("Add your trip to get a packing list based on your plans.")
+                        .foregroundStyle(.white.opacity(0.92))
+                    Button(action: create) { heroAction("Plan a trip", icon: "plus") }.buttonStyle(.plain)
+                }
+            }
+            .foregroundStyle(.white)
+            .padding(20)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .background(PackingPalette.ink)
         .clipShape(RoundedRectangle(cornerRadius: 26))
     }
 
